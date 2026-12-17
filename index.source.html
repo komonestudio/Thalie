@@ -6846,19 +6846,66 @@ function ldhSearch(q, extra) {
 }
 
 // --- Petit lecteur de texte balisé pour les pages (titres, listes, tableaux, gras, liens) ---
+// Définitions du glossaire au survol (seulement la première fois qu'un mot apparaît dans une fiche).
+let LDH_TIP = null;
+let LDH_TIP_RE = null;
+const ldhTipRe = () => {
+  if (LDH_TIP_RE) return LDH_TIP_RE;
+  const map = {};
+  LDH_GLOSSAIRE.forEach(g => { if (g.t && g.t.length >= 3) map[ldhNorm(g.t)] = g; });
+  const terms = LDH_GLOSSAIRE.map(g => g.t).filter(t => t && t.length >= 3).sort((a, b) => b.length - a.length).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  LDH_TIP_RE = { re: new RegExp('(?<![\\p{L}\\d])(' + terms.join('|') + ')(?![\\p{L}\\d])', 'giu'), map };
+  return LDH_TIP_RE;
+};
+function ldhBubbleClose() {
+  const b = document.getElementById('ldh-bubble'); if (b) b.remove();
+  document.querySelectorAll('.ldh-term.open').forEach(t => t.classList.remove('open'));
+}
+function ldhTermTap(e) {
+  e.stopPropagation();
+  const el = e.currentTarget; const was = el.classList.contains('open');
+  ldhBubbleClose();
+  if (was) return;
+  el.classList.add('open');
+  if (!window.matchMedia('(hover:none),(max-width:820px)').matches) return;
+  const b = document.createElement('div');
+  b.id = 'ldh-bubble'; b.className = 'ldh-bubble'; b.setAttribute('role', 'status');
+  const t = document.createElement('b'); t.textContent = el.textContent;
+  const d = document.createElement('span'); d.textContent = el.getAttribute('data-def');
+  b.append(t, d); b.onclick = ldhBubbleClose;
+  document.body.appendChild(b);
+  setTimeout(() => { document.addEventListener('click', ldhBubbleClose, { once: true }); window.addEventListener('scroll', ldhBubbleClose, { once: true, capture: true }); }, 0);
+}
+function ldhTips(text, key) {
+  if (!LDH_TIP || typeof text !== 'string') return [text];
+  const { re, map } = ldhTipRe();
+  const out = [];
+  let last = 0, m, i = 0;
+  re.lastIndex = 0;
+  while ((m = re.exec(text))) {
+    const g = map[ldhNorm(m[1])];
+    if (!g || LDH_TIP.seen.has(g.t)) continue;
+    LDH_TIP.seen.add(g.t);
+    if (m.index > last) out.push(text.slice(last, m.index));
+    out.push(<span key={key + 't' + i++} className="ldh-term" tabIndex={0} role="button" aria-label={m[1] + ' : ' + g.d} data-def={g.d} onClick={ldhTermTap} onBlur={(e) => e.currentTarget.classList.remove('open')}>{m[1]}</span>);
+    last = m.index + m[1].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
 function ldhInline(text, key) {
   const out = [];
   const re = /(\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g;
   let last = 0, m, i = 0;
   while ((m = re.exec(text))) {
-    if (m.index > last) out.push(text.slice(last, m.index));
+    if (m.index > last) out.push(...ldhTips(text.slice(last, m.index), key + 'a' + i));
     const s = m[0];
     if (s.startsWith('**')) out.push(<b key={key + i}>{s.slice(2, -2)}</b>);
     else if (s.startsWith('[')) { const mm = s.match(/\[([^\]]+)\]\(([^)]+)\)/); out.push(<a key={key + i} href={mm[2]} target="_blank" rel="noopener noreferrer" className="ldh-link">{mm[1]}</a>); }
     else out.push(<i key={key + i}>{s.slice(1, -1)}</i>);
     last = m.index + s.length; i++;
   }
-  if (last < text.length) out.push(text.slice(last));
+  if (last < text.length) out.push(...ldhTips(text.slice(last), key + 'z'));
   return out;
 }
 const ldhSlug = (t) => 'sec-' + ldhNorm(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -6867,7 +6914,39 @@ const ldhIsBoldLine = (l) => /^\*\*[^*]+\*\*\s*$/.test(l.trim());
 function ldhToc(md) {
   return md.split('\n').filter(l => l.startsWith('### ') || ldhIsBoldLine(l)).map(l => (l.startsWith('### ') ? l.slice(4) : l.trim().slice(2, -2)).replace(/\s*:\s*$/, '')).filter(t => !/^à confirmer|^points à confirmer/i.test(t));
 }
-function LdhMarkdown({ md, pageId, done, toggle, lettrine }) {
+// Une fiche découpée : la réponse courte, « pour qui », puis les grandes rubriques.
+const LDH_TOP = /^(Ce qu'il faut savoir|Ce qu’il faut savoir|Erreurs fréquentes|À confirmer|Ma check-list.*)$/i;
+function ldhSplit(md) {
+  const lines = md.split('\n');
+  const out = { lead: '', qui: '', intro: [], sections: [] };
+  let cur = null;
+  lines.forEach(l => {
+    const t = l.trim();
+    const bold = ldhIsBoldLine(t) ? t.slice(2, -2).replace(/\s*:\s*$/, '') : null;
+    if (l.startsWith('### ') || (bold && LDH_TOP.test(bold))) { cur = { t: l.startsWith('### ') ? l.slice(4).trim() : bold, md: [] }; out.sections.push(cur); return; }
+    if (cur) { cur.md.push(l); return; }
+    if (/^\*\*Réponse courte\s*:\*\*/.test(t)) out.lead = t.replace(/^\*\*Réponse courte\s*:\*\*\s*/, '');
+    else if (/^\*\*Pour qui \?\*\*/.test(t)) out.qui = t.replace(/^\*\*Pour qui \?\*\*\s*/, '');
+    else out.intro.push(l);
+  });
+  out.sections.forEach(x => { x.md = x.md.join('\n'); });
+  out.intro = out.intro.join('\n').trim();
+  return out;
+}
+const ldhIsTodo = (t) => /^(Ce que je dois faire|Ma check-list)/i.test(t);
+// Les étapes d'une rubrique « Ce que je dois faire » : chaque élément de liste devient une case à cocher.
+function ldhTodoItems(md, pageId, startChk) {
+  let chk = startChk;
+  const items = [];
+  md.split('\n').forEach((l, k) => {
+    if (/^- \[[ x]\] /.test(l)) items.push({ id: `chk:${pageId}:${chk++}`, text: l.slice(6) });
+    else if (/^(- |\d+\. )/.test(l)) items.push({ id: `chk:${pageId}:do:${k}`, text: l.replace(/^(- |\d+\. )/, '') });
+  });
+  return items;
+}
+function LdhMarkdown({ md, pageId, done, toggle, lettrine, tips }) {
+  const prevTip = LDH_TIP;
+  LDH_TIP = tips || null;
   const lines = md.split('\n');
   const nodes = [];
   let i = 0, chk = 0, first = true;
@@ -6921,6 +7000,7 @@ function LdhMarkdown({ md, pageId, done, toggle, lettrine }) {
       out.push(<details key={'conf' + k} className="ldh-details"><summary>À confirmer</summary><div className="ldh-md">{inner}</div></details>);
     } else out.push(n.el);
   }
+  LDH_TIP = prevTip;
   return <div className="ldh-md">{out}</div>;
 }
 
@@ -7023,6 +7103,111 @@ const LIVRE_CSS = String.raw`
 .ldh-gl b{font-size:14px}
 @media (max-width:1000px){.ldh-desk{display:none!important}}
 @media (min-width:1001px){.ldh-mob{display:none!important}}
+/* ---- Statut simplifié : accueil, année, fiches, quiz ---- */
+.sa-eyebrow{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-text);margin:0}
+.sa-h1{font-family:var(--font-heading);font-weight:700;font-size:clamp(30px,4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0;color:var(--text)}
+.sa-top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
+.sa-row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.sa-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:1000px){.sa-top,.sa-row3,.sa-row2{grid-template-columns:1fr}}
+.sa-hero{gap:14px;padding:28px 30px;background:linear-gradient(135deg,var(--surface) 0 55%,var(--tint) 100%)}
+.sa-when{display:flex;align-items:center;gap:14px}
+.sa-count{flex:none;min-width:64px;padding:10px 12px;border-radius:18px;background:var(--accent);color:var(--on-accent);text-align:center}
+.sa-count b{display:block;font-size:30px;line-height:1;font-weight:800}
+.sa-count small{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.sa-msg{font-size:13.5px;color:var(--t6);line-height:1.45}
+.sa-acts{display:flex;flex-wrap:wrap;gap:10px}
+.sa-big{padding:11px 18px!important;font-size:14px!important}
+.sa-gauge{gap:10px}
+.sa-score{display:flex;align-items:baseline;gap:8px}
+.sa-score b{font-family:var(--font-heading);font-size:52px;line-height:1;font-weight:700}
+.sa-score span{font-size:16px}
+.sa-bar{height:12px;border-radius:99px;background:var(--soft3);overflow:hidden}
+.sa-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--highlight));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.sa-badges{display:flex;flex-wrap:wrap;gap:6px}
+.sa-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;font-size:11.5px;font-weight:700;color:var(--ink-fixed)}
+.sa-badge.off{background:var(--soft2);color:var(--t5);font-weight:600}
+.sa-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:6px;border-top:1px solid var(--border)}
+.sa-next{display:flex;align-items:center;gap:10px;text-align:left;font-size:13.5px;color:var(--text);padding:4px 0}
+.sa-pill{display:inline-flex;align-items:center;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:700;color:var(--ink-fixed);flex:none;white-space:nowrap}
+.sa-tip{background:var(--primary);color:var(--on-primary);gap:10px}
+.sa-tiplink{align-self:flex-start;font-size:12.5px;opacity:.85;color:inherit;text-decoration:underline}
+.sa-maj{flex-direction:row!important;align-items:center;gap:12px;flex-wrap:wrap}
+.sa-frise-card{padding:18px 26px 12px}
+.sa-frise{position:relative;height:104px;margin:0 12px}
+.sa-fm{position:absolute;top:0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--t5);transform:translateX(-2px)}
+.sa-line{position:absolute;left:0;right:0;top:50px;height:6px;border-radius:9px;background:var(--soft3)}
+.sa-now{position:absolute;top:41px;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.sa-now i{width:24px;height:24px;border-radius:50%;background:var(--accent);border:4px solid var(--surface-solid);box-shadow:0 0 0 2px var(--accent)}
+.sa-now small{font-size:11px;font-weight:700;color:var(--accent-text);white-space:nowrap}
+.sa-dot{position:absolute;top:33px;width:40px;height:40px;margin-left:-20px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--ink-fixed);box-shadow:0 8px 16px -10px rgba(0,0,0,.5);border:2px solid var(--surface-solid);transition:transform .15s}
+.sa-dot:hover{transform:translateY(-3px) scale(1.06);z-index:2}
+.sa-dot.done{opacity:.45}
+.sa-datecard{border-left:6px solid;gap:6px}
+.sa-date{font-family:var(--font-heading);font-size:28px;font-weight:700;margin:4px 0 0;line-height:1.1}
+.sa-check{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer}
+.sa-check input{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
+.sa-check.sm input{width:16px;height:16px}
+.sa-check.sm{margin-left:6px;vertical-align:-3px}
+.sa-fiches{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.sa-fiche{display:flex;flex-direction:column;gap:8px;text-align:left;padding:14px 16px;border-radius:var(--r3);background:var(--surface-solid);border:1px solid var(--border);color:var(--text);transition:transform .15s,box-shadow .15s}
+.sa-fiche:hover{transform:translateY(-2px);box-shadow:0 14px 26px -18px rgba(0,0,0,.45)}
+.sa-fiche.mine{border-color:var(--accent)}
+.sa-fiche-t{font-size:12.5px;line-height:1.45;color:var(--t6)}
+.sa-mini-bar{height:5px;border-radius:9px;background:var(--soft3);overflow:hidden}
+.sa-mini-bar i{display:block;height:100%;background:var(--accent)}
+.sa-essentiel{display:flex;flex-direction:column;gap:8px;padding:16px 20px;border-radius:var(--r3);background:color-mix(in srgb,var(--highlight) 18%,var(--surface-solid));border:1px solid color-mix(in srgb,var(--highlight) 45%,transparent)}
+.sa-essentiel .sa-eyebrow{color:var(--text)}
+.sa-todo{display:flex;flex-direction:column;gap:10px;padding-top:4px}
+.sa-todo .ldh-checklist{gap:8px}
+.ldh-check.is-done span{text-decoration:line-through;opacity:.55}
+.sa-bravo{display:flex;align-items:center;gap:8px;margin:0;padding:8px 12px;border-radius:12px;background:var(--p-mint);color:var(--ink-fixed);font-size:13px;font-weight:700}
+.sa-accs{display:flex;flex-direction:column;border-radius:var(--r3);border:1px solid var(--border);overflow:hidden;background:var(--surface-solid)}
+.sa-acc+.sa-acc{border-top:1px solid var(--border)}
+.sa-acc summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;font-weight:700;font-size:14.5px}
+.sa-acc summary::-webkit-details-marker{display:none}
+.sa-acc summary svg{transition:transform .2s;flex:none;opacity:.6}
+.sa-acc[open] summary svg{transform:rotate(180deg)}
+.sa-acc summary:hover{background:var(--soft2)}
+.sa-acc-b{padding:0 18px 16px}
+.ldh-term{border-bottom:2px dotted var(--accent);cursor:help;position:relative}
+.ldh-term.open:after,.ldh-term:hover:after{content:attr(data-def);position:absolute;left:0;bottom:calc(100% + 8px);z-index:20;width:min(300px,70vw);padding:10px 12px;border-radius:12px;background:var(--primary);color:var(--on-primary);font-size:12.5px;font-weight:400;line-height:1.45;box-shadow:0 14px 30px -14px rgba(0,0,0,.5);white-space:normal}
+.ldh-term:focus{outline:none}
+@keyframes ldhBub{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.ldh-bubble{position:fixed;left:16px;right:16px;bottom:104px;z-index:200;display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:16px;background:var(--primary,#2b2724);color:var(--on-primary,#fff);font-size:14px;line-height:1.45;box-shadow:0 18px 40px -16px rgba(0,0,0,.55);animation:ldhBub .18s ease-out}
+.ldh-bubble b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+@media (hover:none),(max-width:820px){.ldh-term:hover:after,.ldh-term.open:after{content:none}.ldh-term.open{background:color-mix(in srgb,var(--accent) 18%,transparent);border-radius:4px}}
+.sa-dotn{position:absolute;top:-8px;right:-10px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--primary);color:var(--on-primary);font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid var(--surface-solid)}
+.tl-main2 details.sa-donedet,.sa-donedet{border:0!important;background:none!important;padding:0!important;box-shadow:none!important}
+.sa-donesum{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px}
+.sa-donesum::-webkit-details-marker{display:none}
+.sa-donesum .sa-doneic{width:34px;height:34px;border-radius:12px;background:var(--p-mint);color:var(--ink-fixed);display:flex;align-items:center;justify-content:center;flex:none}
+.sa-donesum .sa-chev{transition:transform .2s;color:var(--t5)}
+details[open]>.sa-donesum .sa-chev{transform:rotate(90deg)}
+.sa-mine{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;background:var(--soft2);transition:background .15s}
+.sa-mine:hover{background:var(--soft3)}
+.sa-tipmore{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;background:color-mix(in srgb,var(--on-primary) 14%,transparent);color:inherit}
+.sa-tipmore:hover{background:color-mix(in srgb,var(--on-primary) 24%,transparent)}
+.sa-gloss-hint{flex-direction:row!important;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.45}
+.sa-quiz{max-width:780px;margin:10px auto 0;width:100%;display:flex;flex-direction:column;gap:14px}
+.sa-segs{display:flex;gap:5px;justify-content:center}
+.sa-segs span{flex:1;max-width:34px;height:6px;border-radius:9px;background:var(--soft3)}
+.sa-segs span.on{background:var(--accent)}.sa-segs span.cur{background:var(--highlight)}
+.sa-qcard{align-items:center;text-align:center;gap:14px;padding:34px 30px}
+.sa-qicon{width:56px;height:56px;border-radius:18px;background:var(--p-lav);color:var(--ink-fixed);display:flex;align-items:center;justify-content:center}
+.sa-qtitle{font-size:clamp(24px,3vw,34px)}
+.sa-qopts{width:100%}
+.sa-qopts .ldh-q{border:0;padding:0}
+.sa-qopts .ldh-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.sa-qopts .ldh-opt{min-height:60px;border-radius:18px;font-size:14px;font-weight:600;padding:10px 14px}
+.sa-qopts .ldh-input{min-height:52px;font-size:15px;border-radius:14px}
+.sa-gain{display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;padding:12px 14px;border-radius:14px;background:var(--p-mint);color:var(--ink-fixed);font-size:13.5px;line-height:1.4}
+.sa-gain svg{flex:none;margin-top:1px}
+.sa-boom{position:fixed;left:50%;top:45%;z-index:80;pointer-events:none}
+.sa-boom i{position:absolute;width:12px;height:12px;border-radius:3px;background:var(--c);animation:saBoom 1.1s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes saBoom{0%{transform:rotate(var(--a)) translateY(0) scale(.4);opacity:1}100%{transform:rotate(var(--a)) translateY(-170px) rotate(200deg) scale(1);opacity:0}}
+.tl-calm .sa-boom{display:none}
+@media (max-width:820px){.sa-hero{padding:22px 20px}.sa-frise-card{padding:14px 10px 8px;overflow-x:auto}.sa-frise{min-width:640px}.sa-qcard{padding:24px 18px}}
 `;
 
 // --- Barre du livre (même composant visuel que la barre de Thalie, contenu du livre) ---
@@ -7039,15 +7224,15 @@ function LdhPageIcon({ id, size = 30 }) {
   return <span className="ldh-pico" style={{ background: bg, width: size, height: size }} aria-hidden="true"><I className="w-4 h-4" /></span>;
 }
 
-const LDH_NAVS = [['couverture', 'Accueil', Home], ['calendrier', 'Calendrier', CalendarIcon], ['pages', 'Mes pages', Library], ['glossaire', 'Glossaire', BookA], ['situation', 'Ma situation', UserRound], ['maj', 'Mise à jour', RefreshCw]];
+const LDH_NAVS = [['couverture', 'Accueil', Home], ['calendrier', 'Mon année', CalendarIcon], ['pages', 'Fiches', Library], ['situation', 'Ma situation', UserRound]];
 
 function LdhNav({ tab, go, hasUpdate }) {
   return (
     <nav className="tl-nav2" aria-label="Navigation du Statut Artiste Auteur">
       {LDH_NAVS.map(([id, label, Icon]) => (
-        <button key={id} className={`tl-np ${tab === id || (id === 'pages' && tab.startsWith('page:')) ? 'on' : ''}`} onClick={() => go(id)} aria-current={tab === id ? 'page' : undefined} title={label}>
+        <button key={id} className={`tl-np ${tab === id || (id === 'pages' && (tab.startsWith('page:') || tab === 'glossaire')) || (id === 'couverture' && tab === 'maj') ? 'on' : ''}`} onClick={() => go(id)} aria-current={tab === id ? 'page' : undefined} title={label}>
           <Icon className="w-4 h-4" /><span className="lbl">{label}</span>
-          {id === 'maj' && hasUpdate && <i className="dot" />}
+          {id === 'couverture' && hasUpdate && <i className="dot" />}
         </button>
       ))}
     </nav>
@@ -7055,10 +7240,10 @@ function LdhNav({ tab, go, hasUpdate }) {
 }
 
 function LdhDock({ tab, go }) {
-  const items = [['couverture', 'Accueil', Home], ['calendrier', 'Année', CalendarIcon], ['pages', 'Pages', Library], ['glossaire', 'Mots', BookA], ['situation', 'Situation', UserRound]];
+  const items = [['couverture', 'Accueil', Home], ['calendrier', 'Mon année', CalendarIcon], ['pages', 'Fiches', Library], ['situation', 'Situation', UserRound]];
   return (
     <nav className="tl-dock" aria-label="Navigation mobile du Statut Artiste Auteur">
-      {items.map(([id, label, Icon]) => <button key={id} className={tab === id || (id === 'pages' && tab.startsWith('page:')) ? 'on' : ''} onClick={() => go(id)}><Icon className="w-5 h-5" />{label}</button>)}
+      {items.map(([id, label, Icon]) => <button key={id} className={tab === id || (id === 'pages' && (tab.startsWith('page:') || tab === 'glossaire')) ? 'on' : ''} onClick={() => go(id)}><Icon className="w-5 h-5" />{label}</button>)}
     </nav>
   );
 }
@@ -7075,7 +7260,7 @@ function LdhItem({ r, done, onDone, onLater, go, showPage = true }) {
       <div className="ldh-item-a">
         {onDone && r.kind !== 'fiche' && <button className="ldh-mini" onClick={() => onDone(r, d)}><Check className="w-3.5 h-3.5" />Fait</button>}
         {onLater && r.kind !== 'fiche' && <button className="ldh-mini" onClick={() => onLater(r)}><Clock className="w-3.5 h-3.5" />Plus tard</button>}
-        {showPage && r.page !== 'livre' && go && <button className="ldh-link" style={{ fontSize: 12, marginLeft: 'auto' }} onClick={() => go('page:' + r.page)}>Page {r.page}</button>}
+        {showPage && r.page !== 'livre' && go && <button className="ldh-link" style={{ fontSize: 12, marginLeft: 'auto' }} onClick={() => go('page:' + r.page)}>Voir la fiche</button>}
       </div>
     </div>
   );
@@ -7093,8 +7278,15 @@ function LdhDoneList({ done, snooze, undoDone, undoLater, go }) {
   if (items.length === 0 && later.length === 0) return null;
   return (
     <section className="wd-card ldh-o4">
-      <details>
-        <summary className="wd-h2" style={{ fontSize: 15, cursor: 'pointer' }}>Déjà fait ({items.length}){later.length ? ` · reporté (${later.length})` : ''}</summary>
+      <details className="sa-donedet">
+        <summary className="sa-donesum">
+          <span className="sa-doneic"><Check className="w-4 h-4" /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <b style={{ display: 'block', fontSize: 14.5 }}>{items.length === 0 ? 'Aucune démarche faite pour l’instant' : `${items.length} démarche${items.length > 1 ? 's' : ''} faite${items.length > 1 ? 's' : ''}`}</b>
+            <span className="ldh-note">{later.length ? `${later.length} reportée${later.length > 1 ? 's' : ''} à plus tard · ` : ''}Voir le détail</span>
+          </span>
+          <ChevronRight className="w-4 h-4 sa-chev" />
+        </summary>
         <div className="ldh-stack" style={{ gap: 8, marginTop: 10 }}>
           {items.map(x => (
             <div key={x.k} className="ldh-item" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -7121,7 +7313,8 @@ function LdhDoneList({ done, snooze, undoDone, undoLater, go }) {
 }
 
 // --- Couverture ---
-function LdhCouverture({ ev, done, snooze, onDone, onLater, undoDone, undoLater, go, sit, bar }) {
+function LdhCouverture({ ev, done, snooze, onDone, onLater, undoDone, undoLater, go, sit, bar, hasUpdate }) {
+  const [tipShift, setTipShift] = useState(0);
   const a = sit.answers || {};
   const label = (q, v) => { const Q = LDH_QUESTIONS.find(x => x.id === q); const o = Q && Q.opts && Q.opts.find(x => x[0] === v); return o ? o[1] : ''; };
   const chips = [];
@@ -7129,70 +7322,102 @@ function LdhCouverture({ ev, done, snooze, onDone, onLater, undoDone, undoLater,
   if (a.q6) chips.push(label('q6', a.q6).replace(' (par défaut)', ''));
   if (a.q7 === 'franchise') chips.push('Franchise de TVA');
   if (a.q13) chips.push(label('q13', a.q13));
-  if (Array.isArray(a.q12) && a.q12.length && !a.q12.includes('aucune')) chips.push('+ ' + a.q12.map(v => label('q12', v)).join(' · '));
-  // Jours rouges : la prochaine occurrence non faite de chaque règle importante, trois au plus.
   const seen = new Set();
-  const days = ldhCalendarEvents(ev, done).filter(e => !e.done && e.rule.prio !== 'info' && !seen.has(e.rule.id) && seen.add(e.rule.id)).slice(0, 3);
-  const inDays = new Set(days.map(e => e.rule.id));
-  const cover = ldhCoverItems(ev, done, snooze, inDays);
-  const mine = new Set(ev.active.filter(r => r.page !== 'livre' && r.prio !== 'info' && !done[r.id]).map(r => r.page));
+  const events = ldhCalendarEvents(ev, done);
+  const days = events.filter(e => !e.done && e.rule.prio !== 'info' && !seen.has(e.rule.id) && seen.add(e.rule.id));
+  const cover = ldhCoverItems(ev, done, snooze, new Set(days.slice(0, 4).map(e => e.rule.id)));
   const next = ev.x.updates[0];
-  return (
-    <div className="ldh-grid2 ldh-coverlay">
-      <div className="ldh-stack">
-        <section className="wd-card ldh-cover ldh-o1">
-          <p className="ldh-eyebrow" style={{ margin: 0 }}>Mon année · {ldhToday().getFullYear()}–{ldhToday().getFullYear() + 1}</p>
-          <h1 className="ldh-title" style={{ fontSize: 'clamp(38px,5.2vw,60px)', margin: '6px 0 0', lineHeight: 1.05 }}>Statut Artiste Auteur</h1>
-          <p style={{ margin: '8px 0 14px', fontFamily: 'var(--font-heading)', fontStyle: 'italic', fontSize: 22, color: 'var(--t5)' }}>mon calendrier d’artiste-auteur</p>
-          {ev.f.filled === 0 ? (
-            <div className="ldh-stack" style={{ gap: 10 }}>
-              <p style={{ margin: 0, fontSize: 13.5 }}>Bienvenue ! Réponds d’abord à quelques questions : je ne te montrerai ensuite que ce qui te concerne.</p>
-              <button className="wd-btn wd-coralbtn" onClick={() => go('situation')}>Commencer (2 minutes)</button>
-            </div>
-          ) : (
-            <>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{chips.map(c => <span key={c} className="ldh-chip">{c}</span>)}</div>
-              <button className="ldh-link" style={{ alignSelf: 'flex-start', fontSize: 12.5, fontWeight: 600, marginTop: 6 }} onClick={() => go('situation')}>Modifier ma situation</button>
-            </>
-          )}
-        </section>
-        <section className="wd-card ldh-o5">
-          <h2 className="wd-h2">Mes pages</h2>
-          <div className="ldh-pages">
-            {LDH_PAGES.map(p => <button key={p.id} className={`ldh-pagebtn ${mine.has(p.id) ? 'mine' : ''}`} onClick={() => go('page:' + p.id)}><LdhPageIcon id={p.id} size={28} /><span style={{ flex: 1 }}>{p.short}</span>{mine.has(p.id) && <span className="ldh-dot" title="Pour toi en ce moment" />}</button>)}
-          </div>
-          <p className="ldh-note" style={{ margin: 0 }}>Les pages marquées d’un point te concernent en ce moment.</p>
+  // Jauge : ce qui a été fait ces 12 derniers mois, face à ce qui reste à faire d'ici un an.
+  const yearAgo = ldhAddDays(ldhToday(), -365);
+  const doneRecent = Object.keys(done).filter(k => done[k] && !k.startsWith('chk:') && (typeof done[k] !== 'string' || new Date(done[k]) >= yearAgo)).length;
+  const open = events.filter(e => !e.done && e.rule.prio !== 'info').length + cover.length;
+  const total = doneRecent + open;
+  const pct = total ? Math.round(doneRecent / total * 100) : 0;
+  const filled = ev.f.filled;
+  const badges = [
+    ['Situation complète', filled >= LDH_QUESTIONS.length, 'var(--p-mint)'],
+    ['Première démarche faite', doneRecent > 0, 'var(--p-butter)'],
+    ['Infos à jour', !hasUpdate, 'var(--p-blue)'],
+    ['Cinq démarches faites', doneRecent >= 5, 'var(--p-peach)']
+  ];
+  const hero = days[0];
+  const heroRule = hero ? hero.rule : cover[0];
+  const n = hero ? ldhDaysTo(hero.date) : null;
+  // « Le savais-tu ? » : la réponse courte d'une fiche qui te concerne, différente chaque jour.
+  const mine = [...new Set(ev.active.filter(r => r.page !== 'livre' && r.prio !== 'info').map(r => r.page))];
+  const pool = (mine.length ? mine : LDH_PAGES.map(p => p.id)).map(id => LDH_PAGES.find(p => p.id === id)).filter(Boolean);
+  const tipPage = pool[(Math.floor(Date.now() / 86400000) + tipShift) % pool.length];
+  const tipLead = tipPage ? ldhSplit(tipPage.md).lead : '';
+  const tip = tipLead.split(/(?<=[.!?])\s/)[0].replace(/\s*:$/, '.');
+  if (filled === 0) {
+    return (
+      <div className="ldh-stack" style={{ maxWidth: 860, margin: '0 auto', width: '100%' }}>
+        <section className="wd-card sa-hero">
+          <p className="sa-eyebrow">Bienvenue</p>
+          <h1 className="sa-h1">Ton statut d’artiste-auteur, sans prise de tête</h1>
+          <p style={{ margin: 0, fontSize: 15 }}>Réponds à 15 questions rapides : je te montrerai ensuite uniquement tes dates, tes démarches et les fiches qui te concernent.</p>
+          <div className="sa-acts"><button className="wd-btn wd-coralbtn sa-big" onClick={() => go('situation')}><Sparkles className="w-4 h-4" />Commencer le quiz (2 minutes)</button><button className="wd-btn sa-big" onClick={() => go('pages')}>Parcourir les fiches</button></div>
         </section>
       </div>
-      <div className="ldh-stack">
-        <section className="wd-card ldh-o2">
-          <div className="wd-row"><h2 className="wd-h2">Prochains jours rouges</h2><button className="wd-sp ldh-link" style={{ fontSize: 12, fontWeight: 600 }} onClick={() => go('calendrier')}>Voir l’année</button></div>
-          {days.length === 0 && <p className="ldh-note" style={{ margin: 0 }}>Rien de daté pour l’instant.</p>}
-          {days.map((e, i) => (
-            <div key={i} className="ldh-day">
-              <div className="ldh-daynum"><b>{e.date.getDate()}</b><small>{LDH_MOIS_C[e.date.getMonth()]}</small></div>
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: 14, fontWeight: 700 }}>{e.rule.t}</div>
-                <div className="ldh-note" style={{ fontSize: 12 }}>{e.approx ? 'Date à confirmer · ' : ''}{e.rule.msg.length > 110 ? e.rule.msg.slice(0, 105).replace(/\s\S*$/, '') + '…' : e.rule.msg}</div>
-                <div className="ldh-item-a" style={{ marginTop: 6 }}>
-                  <button className="ldh-mini" onClick={() => onDone(e.rule, e.date)}><Check className="w-3.5 h-3.5" />Fait</button>
-                  {e.rule.page !== 'livre' && <button className="ldh-link" style={{ fontSize: 12, marginLeft: 'auto' }} onClick={() => go('page:' + e.rule.page)}>Page {e.rule.page}</button>}
-                </div>
-              </div>
+    );
+  }
+  return (
+    <div className="ldh-stack">
+      <div className="sa-top">
+        <section className="wd-card sa-hero">
+          <p className="sa-eyebrow">Ma prochaine étape</p>
+          {heroRule ? (<>
+            <h1 className="sa-h1">{heroRule.t}</h1>
+            <div className="sa-when">
+              {hero && <div className="sa-count"><b>{n <= 0 ? '!' : n}</b><small>{n <= 0 ? 'aujourd’hui' : n === 1 ? 'jour' : 'jours'}</small></div>}
+              <div style={{ minWidth: 0 }}>{hero && <b>{ldhDateFr(hero.date)}{hero.approx ? ' (à confirmer)' : ''}</b>}<div className="sa-msg">{heroRule.msg}</div></div>
             </div>
-          ))}
+            <div className="sa-acts">
+              <button className="wd-btn wd-coralbtn sa-big" onClick={() => onDone(heroRule, hero ? hero.date : null)}><Check className="w-4 h-4" />C’est fait</button>
+              {heroRule.page !== 'livre' && <button className="wd-btn sa-big" onClick={() => go('page:' + heroRule.page)}><BookOpen className="w-4 h-4" />Comment faire ?</button>}
+              {!hero && <button className="wd-btn sa-big" onClick={() => onLater(heroRule)}><Clock className="w-4 h-4" />Plus tard</button>}
+            </div>
+          </>) : (<>
+            <h1 className="sa-h1">Tout est à jour</h1>
+            <p style={{ margin: 0 }}>Rien à faire pour le moment. Profites-en pour créer !</p>
+          </>)}
         </section>
-        <section className="wd-card ldh-o3">
-          <h2 className="wd-h2">À faire</h2>
-          {cover.length === 0 && <p className="ldh-note" style={{ margin: 0 }}>Rien d’urgent en ce moment.</p>}
-          {cover.map(r => <LdhItem key={r.id} r={r} done={done} onDone={onDone} onLater={onLater} go={go} />)}
+        <section className="wd-card sa-gauge">
+          <p className="sa-eyebrow" style={{ color: 'var(--text)' }}>Mon année</p>
+          <div className="sa-score"><b>{doneRecent}</b><span>/ {total} démarches faites</span></div>
+          <div className="sa-bar"><i style={{ width: pct + '%' }} /></div>
+          <small className="ldh-note" style={{ fontSize: 12.5 }}>{open === 0 ? 'Tout est fait, bravo !' : `Encore ${open} étape${open > 1 ? 's' : ''} d’ici un an.`}</small>
+          <div className="sa-badges">{badges.map(([t, on, c]) => <span key={t} className={`sa-badge ${on ? '' : 'off'}`} style={on ? { background: c } : undefined}>{on ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}{t}</span>)}</div>
+          {chips.length > 0 && <div className="sa-chips">{chips.map(c => <span key={c} className="ldh-chip">{c}</span>)}<button className="ldh-link" style={{ fontSize: 12 }} onClick={() => go('situation')}>Modifier</button></div>}
         </section>
+      </div>
+      <div className="sa-row3">
+        <section className="wd-card">
+          <div className="wd-row"><p className="sa-eyebrow" style={{ color: 'var(--text)', margin: 0 }}>Ensuite</p><button className="wd-sp ldh-link" style={{ fontSize: 12 }} onClick={() => go('calendrier')}>Voir l’année</button></div>
+          {days.slice(1, 4).length === 0 && <p className="ldh-note" style={{ margin: 0 }}>Rien d’autre de daté pour l’instant.</p>}
+          {days.slice(1, 4).map(e => { const F = LDH_FAMILLES[e.fam]; return (
+            <button key={e.rule.id} className="sa-next" onClick={() => e.rule.page !== 'livre' ? go('page:' + e.rule.page) : go('calendrier')}>
+              <span className="sa-pill" style={{ background: F.color }}>{e.date.getDate()} {LDH_MOIS_C[e.date.getMonth()]}</span><span>{e.rule.t}{e.approx && <small className="ldh-note"> (à confirmer)</small>}</span>
+            </button>
+          ); })}
+        </section>
+        <section className="wd-card">
+          <p className="sa-eyebrow" style={{ color: 'var(--text)', margin: 0 }}>À faire sans date</p>
+          {cover.filter(r => r !== heroRule).length === 0 && <p className="ldh-note" style={{ margin: 0 }}>Rien d’autre en ce moment.</p>}
+          {cover.filter(r => r !== heroRule).slice(0, 3).map(r => <LdhItem key={r.id} r={r} done={done} onDone={onDone} onLater={onLater} go={go} />)}
+        </section>
+        <section className="wd-card sa-tip">
+          <p className="sa-eyebrow" style={{ color: 'inherit', opacity: .7, margin: 0 }}>Le savais-tu ?</p>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.45 }}>{ldhInline(tip.charAt(0).toUpperCase() + tip.slice(1), 'tip')}</p>
+          {tipPage && <button className="sa-tiplink" onClick={() => go('page:' + tipPage.id)}>→ Fiche « {tipPage.short} »</button>}
+          {pool.length > 1 && <button className="sa-tipmore" style={{ marginTop: 'auto', alignSelf: 'flex-start' }} onClick={() => setTipShift(x => x + 1)}><RefreshCw className="w-3.5 h-3.5" />Une autre</button>}
+        </section>
+      </div>
+      <div className="sa-row2">
         <LdhDoneList done={done} snooze={snooze} undoDone={undoDone} undoLater={undoLater} go={go} />
-        <section className="wd-card ldh-o4" style={{ background: 'var(--primary)', color: 'var(--on-primary)' }}>
-          <div className="wd-row" style={{ flexWrap: 'wrap' }}>
-            <div style={{ minWidth: 0, flex: 1 }}><b style={{ fontSize: 13.5 }}>Infos vérifiées le {ldhDateFr(ldhParse(bar.verifie_le) || ldhToday())}</b><div style={{ fontSize: 12, opacity: .8 }}>Prochaine mise à jour proposée le {ldhDateFr(next)}.</div></div>
-            <button className="wd-btn wd-coralbtn" style={{ alignSelf: 'center' }} onClick={() => go('maj')}><RefreshCw className="w-3.5 h-3.5" />Mettre à jour</button>
-          </div>
+        <section className="wd-card sa-maj">
+          <div style={{ minWidth: 0, flex: 1 }}><b style={{ fontSize: 13.5 }}>Infos vérifiées le {ldhDateFr(ldhParse(bar.verifie_le) || ldhToday())}</b><div className="ldh-note" style={{ fontSize: 12 }}>Prochaine mise à jour proposée le {ldhDateFr(next)}.</div></div>
+          <button className={`wd-btn ${hasUpdate ? 'wd-coralbtn' : ''}`} onClick={() => go('maj')}><RefreshCw className="w-3.5 h-3.5" />Mettre à jour</button>
         </section>
       </div>
     </div>
@@ -7226,27 +7451,56 @@ function LdhCalendrier({ ev, go, notify, sit, done, onDone, undoDone }) {
   return (
     <div className="ldh-stack">
       <div className="wd-row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <div><h1 className="ldh-title" style={{ fontSize: 38, margin: 0 }}>Les heures de l’année</h1><p className="ldh-note" style={{ margin: '4px 0 0' }}>{LDH_MOIS[start.getMonth()]} {start.getFullYear()} à {LDH_MOIS[months[11].getMonth()]} {months[11].getFullYear()} · les dates en rouge sont tes jours importants.</p></div>
+        <div><h1 className="ldh-title" style={{ fontSize: 38, margin: 0 }}>Mon année</h1><p className="ldh-note" style={{ margin: '4px 0 0' }}>De {LDH_MOIS[start.getMonth()]} {start.getFullYear()} à {LDH_MOIS[months[11].getMonth()]} {months[11].getFullYear()}.</p></div>
         <div className="wd-sp" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {(sit.answers || {}).q15 === 'agenda' && <button className="wd-btn" onClick={exportIcs}><Download className="w-3.5 h-3.5" />Exporter vers mon agenda (.ics)</button>}
         </div>
       </div>
-      <div className="wd-card" style={{ padding: '10px 16px' }}>
-        <div className="ldh-legend">{Object.keys(LDH_FAMILLES).map(k => { const F = LDH_FAMILLES[k]; return <span key={k}><span className="ldh-fam" style={{ background: F.color }}><F.Icon className="w-3 h-3" /></span>{F.label}</span>; })}</div>
+      <div className="ldh-legend">{Object.keys(LDH_FAMILLES).map(k => { const F = LDH_FAMILLES[k]; return <span key={k}><span className="ldh-fam" style={{ background: F.color }}><F.Icon className="w-3 h-3" /></span>{F.label}</span>; })}</div>
+      <section className="wd-card sa-frise-card">
+        <div className="sa-frise">
+          {months.map((m, i) => <span key={+m} className="sa-fm" style={{ left: (i / 12 * 100) + '%' }}>{LDH_MOIS_C[m.getMonth()]}</span>)}
+          <div className="sa-line" />
+          <div className="sa-now" style={{ left: 0 }}><i /><small>Aujourd’hui</small></div>
+          {(() => {
+            const span = months[11].getTime() + 31 * 86400000 - start.getTime();
+            const groups = [];
+            events.filter(e => e.rule.prio !== 'info').forEach(e => {
+              const x = Math.min(98, Math.max(1.5, (e.date - start) / span * 100));
+              const g = groups[groups.length - 1];
+              if (g && x - g.x < 4.5) g.list.push(e); else groups.push({ x, list: [e] });
+            });
+            return groups.map((g, i) => { const first = g.list.find(e => !e.done) || g.list[0]; const F = LDH_FAMILLES[first.fam]; const allDone = g.list.every(e => e.done); return (
+              <button key={i} className={`sa-dot ${allDone ? 'done' : ''}`} style={{ left: g.x + '%', background: F.color }} title={g.list.map(e => `${ldhDateFr(e.date)} · ${e.rule.t}`).join('\n')} onClick={() => first.rule.page !== 'livre' && go('page:' + first.rule.page)}><F.Icon className="w-4 h-4" />{g.list.length > 1 && <span className="sa-dotn">+{g.list.length - 1}</span>}</button>
+            ); });
+          })()}
+        </div>
+      </section>
+      <div className="sa-row3">
+        {events.filter(e => !e.done && e.rule.prio !== 'info').slice(0, 3).map((e, i) => { const F = LDH_FAMILLES[e.fam]; const n = ldhDaysTo(e.date); return (
+          <section key={i} className="wd-card sa-datecard" style={{ borderLeftColor: F.color }}>
+            <div className="wd-row"><span className="sa-pill" style={{ background: i === 0 ? 'var(--accent)' : F.color, color: i === 0 ? 'var(--on-accent)' : 'var(--ink-fixed)' }}>{n <= 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : n <= 60 ? `Dans ${n} jours` : `Dans ${Math.round(n / 30)} mois`}</span>
+              <label className="sa-check wd-sp" title="Marquer comme fait"><input type="checkbox" checked={false} onChange={() => onDone(e.rule, e.date)} /><span>Fait</span></label></div>
+            <h2 className="sa-date">{ldhDateFr(e.date)}{e.approx && <small className="ldh-note"> (à confirmer)</small>}</h2>
+            <b>{e.rule.t}</b>
+            <span className="ldh-note" style={{ fontSize: 12.5 }}>{e.rule.msg}</span>
+            {e.rule.page !== 'livre' && <button className="ldh-link" style={{ alignSelf: 'flex-start', fontSize: 12 }} onClick={() => go('page:' + e.rule.page)}>Voir la fiche</button>}
+          </section>
+        ); })}
       </div>
+      <h2 className="wd-h2" style={{ margin: '6px 0 0' }}>Mois par mois</h2>
       <div className="ldh-months">
         {full.map(m => (
           <section key={+m} className={`wd-card ldh-month ${+m === +months[0] ? 'now' : ''}`} style={{ gap: 8 }}>
             <h3>{mName(m)} {m.getMonth() === 0 || +m === +months[0] ? m.getFullYear() : ''}{+m === +months[0] && <span className="ldh-eyebrow" style={{ fontSize: 10, marginLeft: 8, fontFamily: 'var(--font-body)' }}>ce mois-ci</span>}</h3>
             {inMonth(m).map((e, i) => { const F = LDH_FAMILLES[e.fam]; return (
-              <div key={i} className="ldh-ev" style={e.done ? { opacity: .5 } : undefined}>
+              <div key={i} className="ldh-ev" style={e.done ? { opacity: .55 } : undefined}>
                 <span className="ldh-ev-d">{e.date.getDate()}</span>
                 <span className="ldh-fam" style={{ background: F.color }} aria-label={F.label}><F.Icon className="w-3 h-3" /></span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <button style={{ textAlign: 'left', fontWeight: 700, textDecoration: e.done ? 'line-through' : 'none', color: e.rule.prio === 'info' ? 'var(--t6)' : 'var(--text)' }} onClick={() => e.rule.page !== 'livre' && go('page:' + e.rule.page)}>{e.rule.t}</button>
                   {e.approx && <span className="ldh-note"> (à confirmer)</span>}
-                  {!e.done && <button className="ldh-link" style={{ fontSize: 11.5, marginLeft: 6 }} onClick={() => onDone(e.rule, e.date)}>fait</button>}
-                  {e.done && <button className="ldh-link" style={{ fontSize: 11.5, marginLeft: 6 }} onClick={() => undoDone(ldhKey(e.rule, e.date))}>pas fait</button>}
+                  <label className="sa-check sm" title={e.done ? 'Remettre à faire' : 'Marquer comme fait'}><input type="checkbox" checked={!!e.done} onChange={() => (e.done ? undoDone(ldhKey(e.rule, e.date)) : onDone(e.rule, e.date))} /></label>
                 </span>
               </div>
             ); })}
@@ -7259,6 +7513,14 @@ function LdhCalendrier({ ev, go, notify, sit, done, onDone, undoDone }) {
 }
 
 // --- Mes pages et la recherche ---
+function LdhFichesSwitch({ tab, go }) {
+  return (
+    <div className="pf-tabs" role="tablist" aria-label="Fiches et glossaire" style={{ margin: 0 }}>
+      <button role="tab" aria-selected={tab === 'pages'} className={`tl-np ${tab === 'pages' ? 'on' : ''}`} onClick={() => go('pages')}><Library className="w-4 h-4" /><span>Fiches</span></button>
+      <button role="tab" aria-selected={tab === 'glossaire'} className={`tl-np ${tab === 'glossaire' ? 'on' : ''}`} onClick={() => go('glossaire')}><BookA className="w-4 h-4" /><span>Glossaire</span></button>
+    </div>
+  );
+}
 function LdhPages({ ev, go, motsCles, done = {} }) {
   const [q, setQ] = useState('');
   const results = ldhSearch(q, { motsCles, active: ev.active });
@@ -7268,14 +7530,27 @@ function LdhPages({ ev, go, motsCles, done = {} }) {
   return (
     <div className="ldh-grid2">
       <div className="ldh-stack">
-        <h1 className="ldh-title" style={{ fontSize: 38, margin: 0 }}>Mes pages</h1>
+        <div className="wd-row" style={{ flexWrap: 'wrap' }}><h1 className="ldh-title" style={{ fontSize: 38, margin: 0 }}>Fiches</h1><span className="wd-sp"><LdhFichesSwitch tab="pages" go={go} /></span></div>
         <label className="ldh-search"><Search className="w-4 h-4" /><span className="ldh-sr">Chercher dans le statut</span><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher partout : modulation, goodies…" /></label>
         <div><p className="ldh-eyebrow" style={{ margin: '0 0 8px', color: 'var(--t5)' }}>Mots-clés</p><div className="ldh-opts">{kw.map(k => <button key={k} className={`ldh-opt ${ldhNorm(q) === ldhNorm(k) ? 'on' : ''}`} onClick={() => setQ(k)}>{k}</button>)}</div></div>
+        {q.trim().length < 2 && (
+          <div className="wd-card" style={{ gap: 8 }}>
+            <p className="ldh-eyebrow" style={{ margin: 0, color: 'var(--t5)' }}>Mes fiches en ce moment</p>
+            {mine.size === 0 && <><p className="ldh-note" style={{ margin: 0 }}>Réponds au quiz « Ma situation » pour voir les fiches qui te concernent.</p><button className="wd-btn" style={{ alignSelf: 'flex-start' }} onClick={() => go('situation')}>Faire le quiz</button></>}
+            {LDH_PAGES.filter(p => mine.has(p.id)).map(p => { const r = ev.active.find(x => x.page === p.id && x.prio !== 'info' && !done[x.id]); return (
+              <button key={p.id} className="sa-mine" onClick={() => go('page:' + p.id)}>
+                <LdhPageIcon id={p.id} size={30} />
+                <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: 13.5 }}>{p.short}</b>{r && <span className="ldh-note" style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.t}</span>}</span>
+                <ChevronRight className="w-4 h-4" style={{ color: 'var(--t5)' }} />
+              </button>
+            ); })}
+          </div>
+        )}
         {q.trim().length >= 2 && <p style={{ margin: 0, fontSize: 13, fontWeight: 700 }}>{results.length} résultat{results.length > 1 ? 's' : ''} pour « {q} »</p>}
         <div className="ldh-stack" style={{ gap: 8 }}>
           {results.map((r, i) => (
             <button key={i} className="ldh-result" onClick={() => (r.page === 'glossaire' ? go('glossaire', r.term) : r.page && go('page:' + r.page))}>
-              <span className="ldh-eyebrow" style={{ display: 'block', fontSize: 10.5 }}>{r.page && r.page !== 'glossaire' ? 'Page ' + r.page : r.page === 'glossaire' ? 'Glossaire' : 'Accueil'}</span>
+              <span className="ldh-eyebrow" style={{ display: 'block', fontSize: 10.5 }}>{r.page && r.page !== 'glossaire' ? 'Fiche · ' + ((LDH_PAGES.find(p => p.id === r.page) || {}).short || '') : r.page === 'glossaire' ? 'Glossaire' : 'Accueil'}</span>
               <span style={{ display: 'block', fontSize: 13, fontWeight: 600, marginTop: 2 }}>{r.title}</span>
               <span style={{ display: 'block', fontSize: 12, color: 'var(--t6)', marginTop: 3, lineHeight: 1.45 }}>{mark(r.snip, r.term)}</span>
             </button>
@@ -7283,14 +7558,16 @@ function LdhPages({ ev, go, motsCles, done = {} }) {
         </div>
       </div>
       <div className="ldh-stack" style={{ gap: 8 }}>
-        <div className="wd-row" style={{ marginTop: 10 }}><h2 className="wd-h2" style={{ fontSize: 15 }}>Toutes les pages</h2><span className="wd-sp ldh-note" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span className="ldh-dot" />pour toi en ce moment</span></div>
-        {LDH_PAGES.map(p => (
-          <button key={p.id} className="ldh-result" style={{ display: 'flex', gap: 12, alignItems: 'center' }} onClick={() => go('page:' + p.id)}>
-            <LdhPageIcon id={p.id} />
-            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}><b style={{ fontSize: 13 }}><span className="ldh-num" style={{ fontSize: 16, width: 'auto', marginRight: 6 }}>{p.id}</span>{p.short}</b>{p.kw.concat(motsCles[p.id] || []).slice(0, 4).map(k => <span key={k} className="ldh-chip" style={{ padding: '2px 8px', fontSize: 10.5 }}>{k}</span>)}</span>
-            {mine.has(p.id) && <span className="ldh-dot" />}
-          </button>
-        ))}
+        <div className="wd-row" style={{ marginTop: 10 }}><h2 className="wd-h2" style={{ fontSize: 15 }}>Toutes les fiches</h2><span className="wd-sp ldh-note" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span className="ldh-dot" />pour toi en ce moment</span></div>
+        <div className="sa-fiches">
+          {LDH_PAGES.map(p => { const sp = ldhSplit(p.md); const todo = sp.sections.filter(x => ldhIsTodo(x.t)).flatMap(x => ldhTodoItems(x.md, p.id, 0)); const nd = todo.filter(t => done[t.id]).length; return (
+            <button key={p.id} className={`sa-fiche ${mine.has(p.id) ? 'mine' : ''}`} onClick={() => go('page:' + p.id)}>
+              <span className="wd-row" style={{ justifyContent: 'flex-start', gap: 10 }}><LdhPageIcon id={p.id} size={34} /><b style={{ fontSize: 14.5, flex: 1 }}>{p.short}</b>{mine.has(p.id) && <span className="ldh-dot" title="Pour toi en ce moment" />}</span>
+              <span className="sa-fiche-t">{sp.lead.length > 110 ? sp.lead.slice(0, 105).replace(/\s\S*$/, '') + '…' : sp.lead}</span>
+              {todo.length > 0 && nd > 0 && <span className="sa-mini-bar"><i style={{ width: (nd / todo.length * 100) + '%' }} /></span>}
+            </button>
+          ); })}
+        </div>
       </div>
     </div>
   );
@@ -7308,17 +7585,17 @@ function LdhGlossaire({ go, initial }) {
   const pageOf = (f) => { const m = String(f).match(/^(\d+)|6 quater/); if (!m) return null; return /6 quater/.test(f) ? '0' : m[1]; };
   return (
     <div className="ldh-stack">
-      <div><h1 className="ldh-title" style={{ fontSize: 38, margin: 0 }}>Glossaire</h1><p className="ldh-note" style={{ margin: '4px 0 0', fontSize: 12.5 }}>{LDH_GLOSSAIRE.length} mots qu’on croise dans les démarches. Tape un mot pour aller droit à sa définition.</p></div>
-      <label className="ldh-search"><Search className="w-4 h-4" /><span className="ldh-sr">Chercher un mot</span><input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Un mot : assiette, précompte, RAAP…" /></label>
+      <div className="wd-row" style={{ flexWrap: 'wrap' }}><div><h1 className="ldh-title" style={{ fontSize: 38, margin: 0 }}>Glossaire</h1><p className="ldh-note" style={{ margin: '4px 0 0', fontSize: 12.5 }}>{LDH_GLOSSAIRE.length} mots qu’on croise dans les démarches. Dans les fiches, passe sur un mot souligné pour voir sa définition.</p></div><span className="wd-sp"><LdhFichesSwitch tab="glossaire" go={go} /></span></div>
+      <label className="ldh-search"><Search className="w-4 h-4" /><span className="ldh-sr">Chercher un mot</span><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Un mot : assiette, précompte, RAAP…" /></label>
       <div className="ldh-opts"><button className={`ldh-opt ${!th ? 'on' : ''}`} onClick={() => setTh('')}>Tous</button>{themes.map(t => <button key={t} className={`ldh-opt ${th === t ? 'on' : ''}`} onClick={() => setTh(th === t ? '' : t)}>{t}</button>)}</div>
-      {list.length === 0 && <p className="ldh-note">Aucun mot trouvé. Essaie la recherche de <button className="ldh-link" onClick={() => go('pages')}>Mes pages</button>, qui fouille aussi le texte des pages.</p>}
+      {list.length === 0 && <p className="ldh-note">Aucun mot trouvé. Essaie la recherche des <button className="ldh-link" onClick={() => go('pages')}>Fiches</button>, qui fouille aussi leur texte.</p>}
       <div className="ldh-months" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))' }}>
         {list.map(g => (
           <div key={g.t} className="ldh-gl">
             <b>{g.t}</b>
             <span style={{ fontSize: 13, lineHeight: 1.5 }}>{g.d}</span>
             {g.e && g.e !== '—' && <span className="ldh-note" style={{ fontSize: 12 }}>Exemple : {g.e}</span>}
-            {pageOf(g.f) && LDH_PAGES.some(p => p.id === pageOf(g.f)) && <button className="ldh-link" style={{ alignSelf: 'flex-start', fontSize: 12 }} onClick={() => go('page:' + pageOf(g.f))}>Page {pageOf(g.f)}</button>}
+            {pageOf(g.f) && LDH_PAGES.some(p => p.id === pageOf(g.f)) && <button className="ldh-link" style={{ alignSelf: 'flex-start', fontSize: 12 }} onClick={() => go('page:' + pageOf(g.f))}>Voir la fiche</button>}
           </div>
         ))}
       </div>
@@ -7331,29 +7608,68 @@ function LdhPage({ id, ev, done, toggle, onDone, onLater, go, motsCles, setMotsC
   const [kwDraft, setKwDraft] = useState('');
   useEffect(() => { window.scrollTo(0, 0); }, [id]);
   const p = LDH_PAGES.find(x => x.id === id);
-  if (!p) return <p>Page introuvable.</p>;
+  if (!p) return <p>Fiche introuvable.</p>;
   const order = ['urgent', 'important', 'info'];
   const pourToi = ev.active.filter(r => r.page === id && (ldhIsDated(r) ? !!ldhNextOpen(r, done) : !done[r.id])).sort((a, b) => order.indexOf(a.prio) - order.indexOf(b.prio));
   const mine = motsCles[id] || [];
-  const toc = ldhToc(p.md);
+  const sp = ldhSplit(p.md);
   const addKw = () => { const k = kwDraft.trim(); if (!k) return; setMotsCles(m => ({ ...m, [id]: [...new Set([...(m[id] || []), k])] })); setKwDraft(''); };
+  // Définitions au survol : une seule fois par mot sur la fiche.
+  const tipCtx = { seen: new Set() };
+  LDH_TIP = tipCtx;
+  let chkStart = 0;
+  const parts = sp.sections.map(x => {
+    if (ldhIsTodo(x.t)) {
+      const items = ldhTodoItems(x.md, p.id, chkStart);
+      chkStart += items.filter(t => !t.id.includes(':do:')).length;
+      const rest = x.md.split('\n').filter(l => !/^(- |\d+\. )/.test(l)).join('\n').trim();
+      return { todo: true, t: x.t, items, rest };
+    }
+    return { t: x.t, md: x.md };
+  });
+  const nodes = (
+    <>
+      <section className="sa-essentiel">
+        <p className="sa-eyebrow" style={{ margin: 0 }}><Sparkles className="w-3.5 h-3.5" />L’essentiel en 30 secondes</p>
+        <p style={{ margin: 0, fontSize: 15.5, lineHeight: 1.55 }}>{ldhInline(sp.lead.charAt(0).toUpperCase() + sp.lead.slice(1), 'lead')}</p>
+        {sp.qui && <p className="ldh-note" style={{ margin: 0, fontSize: 12.5 }}><b>Pour qui ?</b> {ldhInline(sp.qui, 'qui')}</p>}
+      </section>
+      {sp.intro && <LdhMarkdown md={sp.intro} pageId={p.id} done={done} toggle={toggle} tips={tipCtx} />}
+      {parts.filter(x => x.todo).map(x => { const nd = x.items.filter(t => done[t.id]).length; return (
+        <section key={x.t} className="sa-todo">
+          <div className="wd-row"><h2 className="wd-h2" style={{ margin: 0 }}>{x.t}</h2><span className="wd-sp ldh-note" style={{ fontSize: 12.5 }}><b style={{ color: 'var(--accent-text)' }}>{nd} / {x.items.length}</b> étapes</span></div>
+          <div className="sa-bar"><i style={{ width: (x.items.length ? nd / x.items.length * 100 : 0) + '%' }} /></div>
+          {nd === x.items.length && x.items.length > 0 && <p className="sa-bravo"><Sparkles className="w-4 h-4" />Bravo, tout est fait pour cette fiche !</p>}
+          <ul className="ldh-checklist">{x.items.map(t => <li key={t.id}><label className={`ldh-check ${done[t.id] ? 'is-done' : ''}`}><input type="checkbox" checked={!!done[t.id]} onChange={() => toggle(t.id)} /><span>{ldhInline(t.text, t.id)}</span></label></li>)}</ul>
+          {x.rest && <LdhMarkdown md={x.rest} pageId={p.id} done={done} toggle={toggle} tips={tipCtx} />}
+        </section>
+      ); })}
+      <div className="sa-accs">
+        {parts.filter(x => !x.todo).map(x => (
+          <details key={x.t} className="sa-acc">
+            <summary><span>{x.t}</span><ChevronDown className="w-4 h-4" /></summary>
+            <div className="sa-acc-b"><LdhMarkdown md={x.md} pageId={p.id} done={done} toggle={toggle} tips={tipCtx} /></div>
+          </details>
+        ))}
+      </div>
+    </>
+  );
+  LDH_TIP = null;
   const pourToiBox = (
     <section className="wd-card ldh-pourtoi">
       <h2 className="wd-h2" style={{ fontSize: 15, color: 'var(--accent-text)' }}>Pour toi</h2>
-      {pourToi.length === 0 && <p className="ldh-note" style={{ margin: 0 }}>Rien de particulier pour ta situation sur cette page.</p>}
+      {pourToi.length === 0 && <p className="ldh-note" style={{ margin: 0 }}>Rien de particulier pour ta situation sur cette fiche.</p>}
       {pourToi.map(r => <LdhItem key={r.id} r={r} done={done} onDone={onDone} onLater={onLater} go={go} showPage={false} />)}
     </section>
   );
-  const jump = (t) => { const el = document.getElementById(ldhSlug(t)); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   return (
     <div className="ldh-grid2 ldh-wide ldh-pagelay">
       <article className="wd-card ldh-article">
-        <div className="wd-row"><button className="ldh-link" style={{ fontSize: 12.5, fontWeight: 600 }} onClick={() => go('pages')}>← Mes pages</button><span className="wd-sp ldh-eyebrow">Page {p.id} · {p.short}</span></div>
-        <div className="wd-row" style={{ justifyContent: 'flex-start', gap: 12, margin: '4px 0 6px' }}><LdhPageIcon id={p.id} size={40} /><h1 className="ldh-title" style={{ fontSize: 'clamp(28px,3.4vw,40px)', margin: 0, lineHeight: 1.05 }}>{p.title}</h1></div>
+        <div className="wd-row"><button className="ldh-link" style={{ fontSize: 12.5, fontWeight: 600 }} onClick={() => go('pages')}>← Fiches</button></div>
+        <div className="wd-row" style={{ justifyContent: 'flex-start', gap: 12, margin: '4px 0 6px' }}><LdhPageIcon id={p.id} size={44} /><h1 className="ldh-title" style={{ fontSize: 'clamp(26px,3.2vw,38px)', margin: 0, lineHeight: 1.08 }}>{p.title}</h1></div>
         {relire.includes(id) && <p className="ldh-prio important" style={{ alignSelf: 'flex-start', padding: '4px 10px' }}>À relire après la dernière mise à jour · <button className="ldh-link" onClick={() => setRelire(l => l.filter(x => x !== id))}>c’est fait</button></p>}
         {pourToi.length > 0 && <div className="ldh-mob">{pourToiBox}</div>}
-        {toc.length > 2 && <nav className="ldh-toc" aria-label="Sommaire de la page">{toc.map(t => <a key={t} href={'#' + ldhSlug(t)} onClick={(e) => { e.preventDefault(); jump(t); }}>{t}</a>)}</nav>}
-        <div className="ldh-measure"><LdhMarkdown md={p.md} pageId={p.id} done={done} toggle={toggle} lettrine /></div>
+        <div className="ldh-measure ldh-stack">{nodes}</div>
         <p className="ldh-footer">Information générale : ne remplace pas l’avis de l’Urssaf, des impôts ou d’un professionnel.</p>
       </article>
       <aside className="ldh-stack">
@@ -7363,16 +7679,17 @@ function LdhPage({ id, ev, done, toggle, onDone, onLater, go, motsCles, setMotsC
           <div className="ldh-opts">{p.kw.map(k => <span key={k} className="ldh-chip">{k}</span>)}{mine.map(k => <button key={k} className="ldh-chip" title="Retirer" onClick={() => setMotsCles(m => ({ ...m, [id]: (m[id] || []).filter(x => x !== k) }))}>{k} ×</button>)}</div>
           <div className="wd-row" style={{ justifyContent: 'flex-start' }}><input className="ldh-input" value={kwDraft} onChange={(e) => setKwDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addKw(); }} placeholder="Ajouter un mot-clé" aria-label="Ajouter un mot-clé" style={{ flex: 1 }} /><button className="wd-btn" onClick={addKw}><Plus className="w-3.5 h-3.5" />Ajouter</button></div>
         </section>
+        <section className="wd-card sa-gloss-hint"><BookA className="w-4 h-4" /><span>Les mots soulignés en pointillé ont une définition : passe dessus ou touche-les. <button className="ldh-link" onClick={() => go('glossaire')}>Tout le glossaire</button></span></section>
       </aside>
     </div>
   );
 }
 
 // --- Ma situation : parcours guidé la première fois, puis vue d'ensemble ---
-function LdhQuestion({ q, a, setA, toggleMany }) {
+function LdhQuestion({ q, a, setA, toggleMany, bare }) {
   return (
     <div className="ldh-q">
-      <div className="ldh-qlabel"><b>{q.n}</b><span>{q.label}</span></div>
+      {!bare && <div className="ldh-qlabel"><b>{q.n}</b><span>{q.label}</span></div>}
       {q.type === 'month' && (
         <div className="ldh-opts">
           <input type="month" className="ldh-input" value={a.q1 && a.q1 !== 'none' ? a.q1 : ''} onChange={(e) => setA('q1', e.target.value)} aria-label={q.label} />
@@ -7392,7 +7709,15 @@ function LdhQuestion({ q, a, setA, toggleMany }) {
     </div>
   );
 }
-function LdhSituation({ sit, setSit, ev }) {
+const LDH_HINTS = {
+  q1: 'Le mois de ta première activité déclarée : à peu près, ça suffit.',
+  q6: 'Si tu n’as jamais rien choisi, c’est le micro-BNC, appliqué par défaut.',
+  q7: 'La plupart des artistes sont en franchise : pas de TVA sur leurs factures.',
+  q8: 'Un ordre de grandeur suffit. Tu pourras préciser tes chiffres plus tard.',
+  q13: 'Il figure sur ton avis de situation INSEE.'
+};
+const LDH_GROUP_ICONS = () => ({ 'Ma situation': UserRound, 'Mon régime': Receipt, 'Mes revenus': EuroIcon, 'À côté du statut': HeartIcon });
+function LdhSituation({ sit, setSit, ev, bar, bs }) {
   const a = sit.answers || {};
   const c = sit.chiffres || {};
   const groups = [...new Set(LDH_QUESTIONS.map(q => q.group))];
@@ -7411,20 +7736,45 @@ function LdhSituation({ sit, setSit, ev }) {
   const hist = (sit.history || []).slice(-6).reverse();
   const finish = () => { setSit(s => ({ ...s, guided: true })); setStep(-1); window.scrollTo(0, 0); };
 
+  const qs = groups.flatMap(g => LDH_QUESTIONS.filter(q => q.group === g));
   if (step >= 0) {
-    const g = groups[step];
+    const q = qs[Math.min(step, qs.length - 1)];
+    const has = (v) => v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0);
+    const answered = has(a[q.id]);
+    let gained = [];
+    if (answered) {
+      try {
+        const ev0 = ldhEvaluate({ ...sit, answers: { ...a, [q.id]: undefined } }, bar, bs);
+        const ids0 = new Set(ev0.active.map(r => r.id));
+        gained = ev.active.filter(r => !ids0.has(r.id));
+      } catch (e) { gained = []; }
+    }
+    const GI = LDH_GROUP_ICONS()[q.group] || Sparkles;
+    const last = step >= qs.length - 1;
+    const next = () => { if (last) finish(); else { setStep(step + 1); window.scrollTo(0, 0); } };
     return (
-      <div className="ldh-stack" style={{ maxWidth: 760, margin: '0 auto', width: '100%' }}>
-        <div><p className="ldh-eyebrow" style={{ margin: 0 }}>Étape {step + 1} sur {groups.length}</p><h1 className="ldh-title" style={{ fontSize: 36, margin: '4px 0 8px' }}>{g}</h1><div className="ldh-step" aria-hidden="true">{groups.map((x, i) => <span key={x} className={i <= step ? 'on' : ''} />)}</div></div>
-        <section className="wd-card">
-          {LDH_QUESTIONS.filter(q => q.group === g).map(q => <LdhQuestion key={q.id} q={q} a={a} setA={setA} toggleMany={toggleMany} />)}
-          <p className="ldh-note" style={{ margin: 0 }}>Tu ne sais pas ? Laisse la question vide, tu pourras y revenir.</p>
+      <div className="sa-quiz">
+        <div className="sa-segs" aria-hidden="true">{qs.map((x, i) => <span key={x.id} className={i < step ? 'on' : i === step ? 'cur' : ''} />)}</div>
+        <p className="ldh-note" style={{ margin: 0, textAlign: 'center', fontSize: 12.5 }}>Question {step + 1} sur {qs.length} · {q.group}</p>
+        <section className="wd-card sa-qcard">
+          <span className="sa-qicon"><GI className="w-6 h-6" /></span>
+          <h1 className="sa-h1 sa-qtitle">{q.label}</h1>
+          {LDH_HINTS[q.id] && <p className="ldh-note" style={{ fontSize: 13.5, margin: 0 }}>{LDH_HINTS[q.id]}</p>}
+          <div className="sa-qopts"><LdhQuestion q={q} a={a} setA={setA} toggleMany={toggleMany} bare /></div>
+          {answered && (
+            <div className="sa-gain">
+              {gained.length > 0
+                ? <><Sparkles className="w-4 h-4" /><span><b>Ça active {gained.length} rappel{gained.length > 1 ? 's' : ''} ou conseil{gained.length > 1 ? 's' : ''}</b> : {gained.slice(0, 2).map(r => r.t).join(' · ')}{gained.length > 2 ? '…' : ''}</span></>
+                : <><Check className="w-4 h-4" /><span>Noté ! Rien de plus à surveiller pour cette réponse.</span></>}
+            </div>
+          )}
         </section>
         <div className="wd-row">
-          {step > 0 && <button className="wd-btn" onClick={() => { setStep(step - 1); window.scrollTo(0, 0); }}><ChevronLeft className="w-3.5 h-3.5" />Retour</button>}
-          {step < groups.length - 1
-            ? <button className="wd-btn wd-dark wd-sp" onClick={() => { setStep(step + 1); window.scrollTo(0, 0); }}>Suivant<ChevronRight className="w-3.5 h-3.5" /></button>
-            : <button className="wd-btn wd-coralbtn wd-sp" onClick={finish}><Check className="w-3.5 h-3.5" />Terminer</button>}
+          {step > 0 ? <button className="wd-btn" onClick={() => { setStep(step - 1); window.scrollTo(0, 0); }}><ChevronLeft className="w-3.5 h-3.5" />Précédente</button> : <span />}
+          <span className="wd-sp" style={{ display: 'flex', gap: 8 }}>
+            {!answered && <button className="wd-btn" onClick={next}>Je ne sais pas, passer</button>}
+            <button className={`wd-btn ${last ? 'wd-coralbtn' : 'wd-dark'}`} onClick={next}>{last ? <><Check className="w-3.5 h-3.5" />Terminer</> : <>Suivante<ChevronRight className="w-3.5 h-3.5" /></>}</button>
+          </span>
         </div>
       </div>
     );
@@ -7434,7 +7784,7 @@ function LdhSituation({ sit, setSit, ev }) {
     <div className="ldh-stack">
       <div className="wd-row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <div><h1 className="ldh-title" style={{ fontSize: 36, margin: 0 }}>Ma situation</h1><p className="ldh-note" style={{ margin: '4px 0 0', fontSize: 12.5 }}>15 réponses qui adaptent tout l’espace. Modifiables à tout moment.</p></div>
-        <button className="wd-btn wd-sp" onClick={() => setStep(0)}>Refaire le parcours guidé</button>
+        <button className="wd-btn wd-sp" onClick={() => setStep(0)}>Reprendre le quiz</button>
       </div>
       <div className="ldh-grid2 ldh-wide">
         <div className="ldh-stack">
@@ -7582,8 +7932,18 @@ function LdhReglages({ bs, setBs, thalieSettings, bgImage, setBgImage, notify, e
     <div className="space-y-6">
       <div className="wd-row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         {!embedded && <div><h1 className="ldh-title" style={{ fontSize: 36, margin: 0 }}>Apparence de cet espace</h1><p className="ldh-note" style={{ margin: '4px 0 0', fontSize: 12.5 }}>Couleurs, polices et fond propres au Statut Artiste Auteur. Le mode nuit, lui, est commun à tous les espaces.</p></div>}
-        <button className="wd-btn wd-sp" onClick={() => { setBs(s => ({ ...ldhSettingsOf(s), ...thalieSettings, updateMonths: ldhSettingsOf(s).updateMonths, reminders: ldhSettingsOf(s).reminders })); notify('Apparence du Side Business reprise ici.'); }}>Reprendre l’apparence du Side Business</button>
+        {bs.ownLook && <button className="wd-btn wd-sp" onClick={() => { setBs(s => ({ ...ldhSettingsOf(s), ...thalieSettings, updateMonths: ldhSettingsOf(s).updateMonths, reminders: ldhSettingsOf(s).reminders })); notify('Apparence du Side Business reprise ici.'); }}>Reprendre l’apparence du Side Business</button>}
       </div>
+      <div className="wd-card" style={{ padding: '14px 18px' }}>
+        <Toggle checked={!!bs.ownLook} onChange={(v) => set({ ownLook: v })} label="Apparence propre à cet espace" hint="Désactivé : le Statut Artiste Auteur garde exactement le style de Thalie (couleurs, polices, fond)." />
+      </div>
+      {!bs.ownLook ? (
+        <Section icon={<Settings className="w-4 h-4" />} title="Utilisation" desc="Le rythme des mises à jour des infos.">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Field label="Mise à jour des infos proposée">{sel(String(bs.updateMonths), (v) => set({ updateMonths: Number(v) }), [['6', 'Tous les 6 mois (février et août)'], ['12', 'Une fois par an (février)']], 'Mise à jour des infos proposée')}</Field>
+          </div>
+        </Section>
+      ) : (
       <div className="st-split">
         <div className="st-col">
           <Section icon={<Palette className="w-4 h-4" />} title="Couleurs" desc="Choisis une ambiance, puis ajuste chaque couleur à ta guise.">
@@ -7634,6 +7994,7 @@ function LdhReglages({ bs, setBs, thalieSettings, bgImage, setBgImage, notify, e
           </Section>
         </div>
       </div>
+      )}
     </div>
   );
 }
@@ -7658,6 +8019,10 @@ const GENRE_MOTS = [
   ['pour être prête', 'pour être prêt', 'pour être prêt·e'],
   ['Tu vis seule', 'Tu vis seul', 'Tu vis seul·e'],
   ['Toute artiste plasticienne', 'Tout artiste plasticien', 'Tout·e artiste plasticien·ne'],
+  ['Toute artiste-auteur affiliée', 'Tout artiste-auteur affilié', 'Tout·e artiste-auteur affilié·e'],
+  ['Toute artiste-auteur', 'Tout artiste-auteur', 'Tout·e artiste-auteur'],
+  ['Une artiste qui vendait', 'Un artiste qui vendait', 'Un·e artiste qui vendait'],
+  ['et surtout celles dont', 'et surtout ceux dont', 'et surtout celles et ceux dont'],
   ['une artiste plasticienne', 'un artiste plasticien', 'un·e artiste plasticien·ne']
 ];
 let GENRE = 'f';
@@ -7706,9 +8071,11 @@ function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setB
   const ev = ldhEvaluate(sit, bar, bs);
   const toggle = (id) => setDone(d => ({ ...d, [id]: !d[id] }));
   // « Fait » : coche l'occurrence (ou le rappel) et compte une victoire dans Thalie.
+  const [boom, setBoom] = useState(0);
   const onDone = (r, d) => {
     const key = d && ldhIsDated(r) ? ldhKey(r, d) : r.id;
     setDone(x => ({ ...x, [key]: new Date().toISOString() }));
+    setBoom(Date.now());
     if (onWin) onWin();
     notify('Fait ! Une belle étape franchie');
   };
@@ -7722,17 +8089,18 @@ function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setB
       {header({ nav: <LdhNav tab={tab} go={goTo} hasUpdate={hasUpdate} /> })}
       <div className="tl-wrap">
         <main className="tl-main2">
-          {tab === 'couverture' && <LdhCouverture ev={ev} done={done} snooze={snooze} onDone={onDone} onLater={onLater} undoDone={undoDone} undoLater={undoLater} go={goTo} sit={sit} bar={bar} />}
+          {tab === 'couverture' && <LdhCouverture ev={ev} done={done} snooze={snooze} onDone={onDone} onLater={onLater} undoDone={undoDone} undoLater={undoLater} go={goTo} sit={sit} bar={bar} hasUpdate={hasUpdate} />}
           {tab === 'calendrier' && <LdhCalendrier ev={ev} go={goTo} notify={notify} sit={sit} done={done} onDone={onDone} undoDone={undoDone} />}
           {tab === 'pages' && <LdhPages ev={ev} go={goTo} motsCles={motsCles} done={done} />}
           {tab === 'glossaire' && <LdhGlossaire go={goTo} initial={glossQ} />}
           {tab.startsWith('page:') && <LdhPage id={tab.slice(5)} ev={ev} done={done} toggle={toggle} onDone={onDone} onLater={onLater} go={goTo} motsCles={motsCles} setMotsCles={setMotsCles} relire={relire} setRelire={setRelire} />}
-          {tab === 'situation' && <LdhSituation sit={sit} setSit={setSit} ev={ev} />}
+          {tab === 'situation' && <LdhSituation sit={sit} setSit={setSit} ev={ev} bar={bar} bs={bs} />}
           {tab === 'maj' && <LdhMaj bar={bar} setBar={setBar} barHist={barHist} setBarHist={setBarHist} setRelire={setRelire} notify={notify} go={goTo} />}
           {tab === 'reglages' && <LdhReglages bs={bs} setBs={setBs} thalieSettings={thalieSettings} bgImage={bgImage} setBgImage={setBgImage} notify={notify} />}
         </main>
       </div>
       <LdhDock tab={tab} go={goTo} />
+      {boom > 0 && <div key={boom} className="sa-boom" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i key={i} style={{ '--a': (i * 360 / 16) + 'deg', '--c': ['var(--p-peach)', 'var(--p-lav)', 'var(--p-mint)', 'var(--p-butter)', 'var(--accent)', 'var(--p-pink)'][i % 6] }} />)}</div>}
     </>
   );
 }
@@ -7819,7 +8187,10 @@ function App() {
   const inSceno = space === 'sceno';
   const thalieTheme = buildTheme(settings);
   // Le mode nuit est commun à tous les espaces : s'il est activé, l'espace Statut Artiste Auteur passe aussi en nuit.
-  const bookView = thalieTheme.dark ? { ...bookSettings, preset: 'nuit', colors: { ...PRESETS.nuit.colors } } : bookSettings;
+  // Par défaut, l'espace suit l'apparence de Thalie ; une apparence propre reste possible dans Réglages.
+  const bookBase = bookSettings.ownLook ? bookSettings : { ...settings, updateMonths: bookSettings.updateMonths, reminders: bookSettings.reminders };
+  const bookView = thalieTheme.dark && bookSettings.ownLook ? { ...bookBase, preset: 'nuit', colors: { ...PRESETS.nuit.colors } } : bookBase;
+  const bookOwnBg = inBook && bookSettings.ownLook;
   const activeSettings = inBook ? bookView : settings;
   const theme = inBook ? buildTheme(bookView) : thalieTheme;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -8213,9 +8584,9 @@ function App() {
       <style>{DESIGN_CSS}</style>
       <style>{PAGES_CSS}</style>
       {inBook && <style>{LIVRE_CSS}</style>}
-      {!(inBook && bookSettings.fondUni) && <div className="tl-bg" aria-hidden="true" />}
-      {(inBook ? ldhBg : images.bg) && <div className="tl-bg-img" aria-hidden="true" style={{ backgroundImage: `url(${inBook ? ldhBg : images.bg})` }} />}
-      {(inBook ? ldhBg : images.bg) && <div className="tl-veil" aria-hidden="true" />}
+      {!(bookOwnBg && bookSettings.fondUni) && <div className="tl-bg" aria-hidden="true" />}
+      {(bookOwnBg ? ldhBg : images.bg) && <div className="tl-bg-img" aria-hidden="true" style={{ backgroundImage: `url(${bookOwnBg ? ldhBg : images.bg})` }} />}
+      {(bookOwnBg ? ldhBg : images.bg) && <div className="tl-veil" aria-hidden="true" />}
 
       <div className="tl-layer">
       {sweetToast && (

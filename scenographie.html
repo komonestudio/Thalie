@@ -117,6 +117,7 @@ label.ck input:checked{background:var(--accent)}
 label.ck input:checked::after{transform:translateX(16px)}
 label.ck input:disabled{opacity:.45}
 label.ck small{display:block;flex-basis:100%;margin:-6px 0 0 48px;color:var(--mu);font-size:11.5px;font-weight:400}
+#ovok{display:flex;align-items:center;gap:6px;margin:0;padding:7px 14px;border-radius:99px;background:#d6f0e0;color:#1d3b2a;font-size:13px;font-weight:600}#ovok[hidden]{display:none}#ovok .ic{width:16px;height:16px}
 #gal{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
 #gal img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:var(--r2);cursor:pointer;border:1px solid var(--border);transition:transform .15s}
 #gal img:hover{transform:scale(1.03)}
@@ -285,7 +286,7 @@ label.ck small{display:block;flex-basis:100%;margin:-6px 0 0 48px;color:var(--mu
  <div class="top2"><span class="logo"><svg class="ic"><use href="#i-gallery"/></svg></span><div><h3>Mes œuvres dans Thalie</h3><span class="n" id="thPickN" style="font-size:12px"></span></div><button class="ib" id="thPickX" aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button></div>
  <div class="grid" id="thGrid"></div>
 </div></div>
-<div id="ov"><img id="ovi" alt="Photo de la scénographie"><div class="row"><a class="b" id="ovd" href="#" download="scenographie.jpg"><svg class="ic"><use href="#i-download"/></svg>Télécharger</a><button class="g" id="thSend1" hidden><svg class="ic"><use href="#i-send"/></svg>Envoyer dans Thalie</button><button class="g" id="ovx">Fermer</button></div></div>
+<div id="ov"><img id="ovi" alt="Photo de la scénographie"><p id="ovok" hidden><svg class="ic"><use href="#i-check"/></svg><span>Enregistrée dans ton Atelier Thalie</span></p><div class="row"><button class="b" id="ovsh" hidden><svg class="ic"><use href="#i-download"/></svg>Enregistrer sur le téléphone</button><a class="b" id="ovd" href="#" download="scenographie.jpg"><svg class="ic"><use href="#i-download"/></svg>Télécharger</a><button class="g" id="thSend1" hidden><svg class="ic"><use href="#i-send"/></svg>Envoyer dans Thalie</button><button class="g" id="ovx">Fermer</button></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -785,13 +786,20 @@ async function thPickOpen(){const g=$('thGrid');thUrls.splice(0).forEach(u=>URL.
   im.src=url;b.onclick=()=>{const src=new Image();src.crossOrigin='anonymous';src.onload=()=>{$('thPick').classList.remove('on');
    scanAsk(src,u=>useImg(u,(im2,u2)=>{const it=addArt(mkTex(im2),im2.width/im2.height,70,u2);it.thTitle=m.title||''}))};
    src.onerror=()=>note('Cette image n’a pas pu être ouverte (lien externe protégé). Télécharge-la puis utilise « Ajouter une œuvre ».');src.src=url}}}
-async function thSend(list){const box='sceno.outbox.'+(TH.pre||'principal');let out=[];try{out=JSON.parse(localStorage.getItem(box)||'[]')}catch(e){}
+async function thSend(list,quiet){const box='sceno.outbox.'+(TH.pre||'principal');let out=[];try{out=JSON.parse(localStorage.getItem(box)||'[]')}catch(e){}
  const d=new Date(),iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;let n=0;
  for(const [i,e] of list.entries()){if(e.sent)continue;try{const blob=await (await fetch(e.url)).blob(),id='m_'+Date.now()+'_sc'+i;
   await thFile(id,new File([blob],e.name,{type:'image/jpeg'}));out.push({fileId:id,title:'Vue de salle'+(e.label?' – '+e.label:''),mime:'image/jpeg',addedAt:iso});e.sent=true;n++}catch(err){console.error(err)}}
- try{localStorage.setItem(box,JSON.stringify(out))}catch(e){note('Le navigateur n’a plus de place pour envoyer les photos.');return}
- note(n?(n==1?'Photo envoyée : elle sera dans ton atelier Thalie à ton retour.':`${n} photos envoyées : elles seront dans ton atelier Thalie à ton retour.`):'Ces photos sont déjà dans Thalie.')}
-if(TH.on){$('back').hidden=false;$('thOpen').hidden=false;$('thSendAll').hidden=false;$('thSend1').hidden=false;
+ try{localStorage.setItem(box,JSON.stringify(out))}catch(e){note('Le navigateur n’a plus de place pour enregistrer les photos.');list.forEach(x=>x.sent=false);return 0}
+ if(quiet)return n;note(n?(n==1?'Photo envoyée : elle sera dans ton atelier Thalie à ton retour.':`${n} photos envoyées : elles seront dans ton atelier Thalie à ton retour.`):'Ces photos sont déjà dans Thalie.');return n}
+/* Chaque photo prise dans Thalie part toute seule dans l'Atelier, une à la fois. */
+let thQ=Promise.resolve();
+function thAuto(e){thQ=thQ.then(()=>thSend([e],true)).then(n=>{if(n){if($('ovi').src==e.url)$('ovok').hidden=false;note('Photo enregistrée dans ton Atelier Thalie.')}}).catch(()=>{})}
+/* Les photos déjà prises restent visibles dans la galerie, même après être partie. */
+async function thGalLoad(){const L=(thGet('media')||[]).filter(m=>m&&m.fileId&&(m.tags||[]).includes('scénographie')).slice(0,24);
+ for(const m of L.reverse()){try{const f=await thFile(m.fileId);if(!f)continue;const url=URL.createObjectURL(f);const e={url,name:(m.title||'scenographie').normalize('NFD').replace(/[^\w-]+/g,'-')+'.jpg',sent:true,old:true};
+  gal.push(e);const im=document.createElement('img');im.src=url;im.alt=m.title||'Photo';im.onclick=()=>showOv(e);$('gal').append(im);$('galBar').hidden=false}catch(err){}}}
+if(TH.on){$('back').hidden=false;$('thOpen').hidden=false;setTimeout(thGalLoad,0);
  if(document.documentElement.style.getPropertyValue('--bg'))$('theme').hidden=true;
  $('thOpen').onclick=thPickOpen;$('thPickX').onclick=()=>$('thPick').classList.remove('on');
  $('thPick').addEventListener('click',e=>{if(e.target.id=='thPick')$('thPick').classList.remove('on')});
@@ -1013,10 +1021,11 @@ function shoot(silent,label){
  sun.shadow.mapSize.set(2048,2048);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
  resize();hl.visible=hv;dimG.visible=dv;upd();
  const e={url,label,name:`scenographie_${stamp()}_${++shotN}${label?'_'+label.normalize('NFD').replace(/[^\w-]+/g,'-'):''}.jpg`};
- gal.unshift(e);const im=document.createElement('img');im.src=url;im.alt='Photo '+shotN;im.onclick=()=>showOv(e);$('gal').prepend(im);$('galBar').hidden=false;if(!silent)showOv(e);return e;
+ gal.unshift(e);const im=document.createElement('img');im.src=url;im.alt='Photo '+shotN;im.onclick=()=>showOv(e);$('gal').prepend(im);$('galBar').hidden=false;if(TH.on)thAuto(e);if(!silent)showOv(e);return e;
 }
-function showOv(e){$('ovi').src=e.url;$('ovd').href=e.url;$('ovd').download=e.name;$('ov').style.display='flex'}
-$('ovx').onclick=()=>$('ov').style.display='none';
+function showOv(e){$('ovi').src=e.url;$('ovd').href=e.url;$('ovd').download=e.name;$('ovok').hidden=!(TH.on&&e.sent);$('ov').style.display='flex';$('ovsh').hidden=true;
+ if(navigator.canShare&&matchMedia('(pointer:coarse)').matches){fetch(e.url).then(r=>r.blob()).then(b=>{const f=new File([b],e.name,{type:'image/jpeg'});if(navigator.canShare({files:[f]})){$('ovsh').hidden=false;$('ovd').style.display='none';$('ovsh').onclick=()=>navigator.share({files:[f]}).catch(()=>{})}else $('ovd').style.display=''}).catch(()=>{})}}
+$('ovx').onclick=()=>{$('ov').style.display='none';$('ovd').style.display=''};
 $('shutter').onclick=()=>{const f=$('flash');f.style.transition='none';f.style.opacity=.85;requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='';f.style.opacity=0}));shoot()};$('shoot2').onclick=()=>shoot();
 $('dlAll').onclick=async()=>{for(const e of [...gal].reverse()){const a=document.createElement('a');a.href=e.url;a.download=e.name;document.body.append(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}};
 

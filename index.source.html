@@ -3530,7 +3530,7 @@ async function readZip(file) {
   return { get, meta: (name) => map[name] };
 }
 
-const BACKUP_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'sceno'];
+const BACKUP_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno'];
 
 const listFiles = async () => {
   const db = await openFilesDb();
@@ -3558,7 +3558,7 @@ const buildReadme = (manifest, fileCount) => {
     '',
     'DANS CE .ZIP',
     '- donnees.json : tes textes, listes et réglages.',
-    '- fichiers/ : tes photos, vidéos, PDF et images, tels qu’ils étaient gardés dans le navigateur. Leur nom contient l’identifiant de la fiche à laquelle ils appartiennent (par exemple m_… pour un média, d_… pour un document) : ils servent à la restauration, pas à la lecture.',
+    '- fichiers/ : tes photos, vidéos, PDF et images, tels qu’ils étaient gardés dans le navigateur. Leur nom contient l’identifiant de la fiche à laquelle ils appartiennent (par exemple m_… pour un média, d_… pour un document, pp_… pour un papier du statut) : ils servent à la restauration, pas à la lecture.',
     '',
     'POUR RESTAURER',
     '1. Ouvre THALIE Studio dans ton navigateur.',
@@ -4556,7 +4556,7 @@ function StudioView({ mediaList, setMediaList, postsList, setPostsList, template
             onClick={() => (mediaList.length < 2 ? notify('Ajoute au moins deux contenus à l’atelier.') : setBridge('combos'))}
             className="wd-btn"
           >
-            <Sparkles className="w-4 h-4" /> Proposer des combinaisons
+            <Sparkles className="w-4 h-4" /><span className="tl-lg">Proposer des combinaisons</span><span className="tl-sm">Combinaisons</span>
           </button>
           <button
             onClick={() => (openDeposit ? openDeposit() : setShowAdd(!showAdd))}
@@ -5225,7 +5225,7 @@ const FB_CONFIG = {
   messagingSenderId: "71278820077",
   appId: "1:71278820077:web:d6bd73aa303f2daf50eae4"
 };
-const SYNC_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'widgets.d', 'widgets.m', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'sceno'];
+const SYNC_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'widgets.d', 'widgets.m', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno'];
 const lsGet = (k) => { try { return window.localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { window.localStorage.setItem(k, v); } catch (e) { /* stockage plein */ } };
 
@@ -5955,7 +5955,7 @@ const DESIGN_CSS = String.raw`
 .wd-q.on{box-shadow:0 0 0 1.5px var(--ink-fixed)}
 .wd-form{display:flex;flex-direction:column;gap:10px}
 .wd-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media (max-width:520px){.wd-two{grid-template-columns:1fr}}
+@media (max-width:520px){.wd-two{grid-template-columns:minmax(0,1fr)}}
 .wd-field{width:100%;padding:10px 12px;border-radius:14px;background:var(--soft);border:1px solid var(--border2);font-size:12px;color:var(--text)}
 .wd-sugg{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .wd-sugg button{display:flex;align-items:center;gap:10px;padding:13px 14px;border-radius:18px;background:var(--soft);border:1px solid var(--border2);font-size:13px;font-weight:600;text-align:left}
@@ -5992,7 +5992,7 @@ const DESIGN_CSS = String.raw`
 .wd-w>*:not(.wd-bar2){flex:1}
 .wd-w.s1{grid-column:span 1}.wd-w.s2{grid-column:span 2}.wd-w.s3{grid-column:span 3}
 .wd-all{grid-column:span 3}
-@media (max-width:820px){.wd-grid{grid-template-columns:1fr}.wd-w.s1,.wd-w.s2,.wd-w.s3,.wd-all{grid-column:span 1}}
+@media (max-width:820px){.wd-grid{grid-template-columns:minmax(0,1fr)}.wd-w.s1,.wd-w.s2,.wd-w.s3,.wd-all{grid-column:span 1}}
 .is-edit .wd-w{outline:1.5px dashed var(--border3);outline-offset:4px;border-radius:30px;cursor:grab;margin-top:6px}
 .is-edit .wd-w.is-drag{opacity:.35}.is-edit .wd-w.is-over{outline:1.5px solid var(--accent)}
 .is-edit .wd-w>*:not(.wd-bar2){pointer-events:none}
@@ -6029,8 +6029,8 @@ const DESIGN_CSS = String.raw`
 .wd-coral:before{content:"";position:absolute;right:-60px;top:-90px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.4),transparent 65%)}
 .wd-coral-h{position:relative;display:flex;align-items:center;font-size:24px;font-weight:500;margin-bottom:14px}
 .wd-calls{position:relative;display:grid;gap:10px}
-.wd-cols1{grid-template-columns:1fr}.wd-cols2{grid-template-columns:1fr 1fr}.wd-cols3{grid-template-columns:repeat(3,1fr)}
-@media (max-width:820px){.wd-cols2,.wd-cols3{grid-template-columns:1fr}}
+.wd-cols1{grid-template-columns:minmax(0,1fr)}.wd-cols2{grid-template-columns:1fr 1fr}.wd-cols3{grid-template-columns:repeat(3,1fr)}
+@media (max-width:820px){.wd-cols2,.wd-cols3{grid-template-columns:minmax(0,1fr)}}
 .wd-car{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}.wd-car::-webkit-scrollbar{display:none}
 .wd-car .wd-call{flex:0 0 250px;scroll-snap-align:start}
 .wd-call{position:relative;display:flex;flex-direction:column;gap:9px;text-align:left;padding:14px;border-radius:20px;background:rgba(255,255,255,.9);color:var(--ink-fixed);border:1px solid rgba(255,255,255,.7);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -6148,7 +6148,11 @@ const PAGES_CSS = String.raw`
 .tl-tip:hover,.tl-tip:focus{color:var(--text);background:var(--soft3);border-color:var(--accent)}
 .tl-tip .tl-tip-box{position:absolute;left:0;top:calc(100% + 8px);z-index:70;width:max-content;max-width:min(300px,78vw);padding:10px 13px;border-radius:14px;background:var(--surface-solid);color:var(--text);border:1px solid var(--edge);box-shadow:0 18px 36px -16px rgba(0,0,0,.5);font-size:12px;font-weight:500;line-height:1.45;letter-spacing:0;text-transform:none;text-align:left;white-space:normal;opacity:0;visibility:hidden;transform:translateY(-3px);transition:opacity .15s,transform .15s,visibility .15s;pointer-events:none}
 .tl-tip:hover .tl-tip-box,.tl-tip:focus .tl-tip-box{opacity:1;visibility:visible;transform:none}
+@media (max-width:820px){.tl-tip .tl-tip-box{position:fixed;left:16px;right:16px;top:auto;bottom:104px;width:auto;max-width:none;font-size:13.5px;padding:13px 15px}}
+.tl-sm{display:none}
+@media (max-width:767px){.tl-lg{display:none}.tl-sm{display:inline}}
 .tl-ph{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding:2px 4px 2px}
+@media (max-width:767px){.tl-ph.flex-col{align-items:stretch}.tl-ph .tl-titlerow{justify-content:flex-start}}
 .tl-ph h2{font-size:28px!important;font-weight:600;letter-spacing:-.02em}
 .tl-ph p{font-size:13px!important;margin-top:2px}
 .at-card{position:relative;gap:8px;padding:12px}
@@ -6161,6 +6165,7 @@ const PAGES_CSS = String.raw`
 .at-card .at-links button{font-size:12px;font-weight:700;color:var(--ink-fixed)}
 .at-card .at-links .at-del{margin-left:auto;font-weight:500;opacity:.6}
 .at-steps{display:flex;gap:8px}
+@media (max-width:420px){.at-steps{gap:5px}.at-steps span{min-width:0;padding:7px 6px;gap:5px;font-size:10.5px}}
 .at-steps span{flex:1;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:var(--soft);border:1px solid var(--border2);font-size:11px;font-weight:600;color:var(--t6)}
 .at-steps b{width:20px;height:20px;border-radius:50%;background:var(--soft3);color:var(--text);font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .at-steps span.on{color:var(--text)}.at-steps span.on b{background:var(--primary);color:var(--on-primary)}
@@ -6187,7 +6192,8 @@ const PAGES_CSS = String.raw`
 .at-post{gap:12px}
 .at-grad{background:linear-gradient(120deg,var(--primary),var(--primary-2));color:var(--on-primary);border-color:transparent}
 .at-grad:hover{background:linear-gradient(120deg,var(--primary-hover),var(--primary))}
-.at-plan{display:flex;gap:8px}
+.at-plan{display:flex;gap:8px;flex-wrap:wrap}
+.at-plan label:first-child{flex:1.6 1 150px}.at-plan label:last-child{flex:1 1 110px}
 .at-plan label{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:14px;background:var(--soft);border:1px solid var(--border2);font-size:12px;flex:1;min-width:0}
 .at-plan input{background:transparent;border:0;font-size:12px;color:var(--text);min-width:0;width:100%;padding:0;box-shadow:none}
 .at-plan input:focus{box-shadow:none}
@@ -6230,7 +6236,7 @@ const PAGES_CSS = String.raw`
 .ag-post .ag-link{font-size:12px;color:var(--ink-fixed);opacity:.7;text-decoration:underline}
 .ag-sec{font-size:17px;font-weight:600;padding:0 4px;color:var(--text)}
 .ag-split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
-@media (max-width:1000px){.ag-split{grid-template-columns:1fr}}
+@media (max-width:1000px){.ag-split{grid-template-columns:minmax(0,1fr)}}
 .ag-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .ag-cal .h{font-size:11px;font-weight:700;color:var(--t5);text-align:center;padding:4px}
 .ag-cell{min-height:78px;border-radius:16px;background:var(--soft);border:1px solid var(--border2);padding:7px;font-size:12px;font-weight:700;display:flex;flex-direction:column;gap:4px;overflow:hidden;text-align:left;color:var(--text)}
@@ -6294,7 +6300,7 @@ const PAGES_CSS = String.raw`
 .oc-seg button{padding:7px 14px;border-radius:999px;font-size:12px;font-weight:600;color:var(--t6)}
 .oc-seg button.on{background:var(--primary);color:var(--on-primary)}
 .oc-split{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:14px;align-items:start}
-@media (max-width:1000px){.oc-split{grid-template-columns:1fr}}
+@media (max-width:1000px){.oc-split{grid-template-columns:minmax(0,1fr)}}
 .oc-col{display:flex;flex-direction:column;gap:12px;min-width:0}
 .oc-coral .oc-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(255,255,255,.92);color:var(--ink-fixed);border:1px solid rgba(255,255,255,.7)}
 .oc-coral .oc-pill.rose{color:#b4233c}
@@ -6317,7 +6323,7 @@ const PAGES_CSS = String.raw`
 .oc-sub{font-size:11px;color:var(--t5)}
 .oc-coral h4{margin:0}
 .sv-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
-@media (max-width:1000px){.sv-split{grid-template-columns:1fr}}
+@media (max-width:1000px){.sv-split{grid-template-columns:minmax(0,1fr)}}
 .sv-col{display:flex;flex-direction:column;gap:12px;min-width:0}
 .sv-coral{position:relative;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:var(--r3);color:var(--on-accent);background:linear-gradient(135deg,var(--coral-1),var(--accent) 52%,var(--coral-2));box-shadow:0 24px 40px -26px var(--accent),inset 0 1px 0 rgba(255,255,255,.4)}
 .sv-coral:before{content:"";position:absolute;right:-60px;top:-90px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.4),transparent 65%)}
@@ -6339,7 +6345,7 @@ const PAGES_CSS = String.raw`
 .tl-restore{background:rgba(251,216,93,.5)!important;border:1px solid rgba(29,27,25,.1)!important;color:var(--ink-fixed)!important;border-radius:16px}
 .tl-restore button{border-radius:999px}
 .st-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
-@media (max-width:1000px){.st-split{grid-template-columns:1fr}}
+@media (max-width:1000px){.st-split{grid-template-columns:minmax(0,1fr)}.st-split>*{min-width:0}}
 .st-col{display:flex;flex-direction:column;gap:14px;min-width:0}
 .tl-app section.wd-card .tl-presets{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tl-app section.wd-card select,.tl-app section.wd-card input[type=text],.tl-app section.wd-card input[type=email],.tl-app section.wd-card input[type=url],.tl-app section.wd-card textarea{border-radius:14px}
@@ -6357,7 +6363,7 @@ details.sv-more summary{cursor:pointer;font-size:12px;font-weight:700;color:var(
 .fl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .at-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,28%);gap:20px;align-items:start}
 .at-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
-@media (max-width:1100px){.at-layout{grid-template-columns:1fr}}
+@media (max-width:1100px){.at-layout{grid-template-columns:minmax(0,1fr)}.at-layout>*{min-width:0}}
 .ag-split{grid-template-columns:minmax(0,1.4fr) minmax(360px,1fr)!important}
 @media (max-width:1000px){.ag-split{grid-template-columns:1fr!important}}
 .wd-grid{gap:18px}
@@ -6381,6 +6387,7 @@ details.sv-more summary{cursor:pointer;font-size:12px;font-weight:700;color:var(
   .tl-ph p{font-size:12px!important;line-height:1.4}
   .tl-ph>div:last-child:not(:first-child){display:flex;flex-wrap:nowrap;gap:8px;width:100%}
   .tl-ph>div:last-child:not(:first-child) .wd-btn{flex:1;justify-content:center;padding:10px 8px;font-size:12px}
+  .tl-ph .wd-btn{white-space:nowrap}
   .tl-ph>button.wd-btn{width:100%;justify-content:center}
   .wd-chips,.oc-f,.rs-chipsr,.oc-seg{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:100%}
   .wd-chips::-webkit-scrollbar,.oc-f::-webkit-scrollbar,.rs-chipsr::-webkit-scrollbar{display:none}
@@ -6486,8 +6493,8 @@ details.sv-more summary{cursor:pointer;font-size:12px;font-weight:700;color:var(
 .fm-form details>div.pt-2{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .fm-form details>div.pt-2>*{margin:0!important}
 .fm-form details>div.pt-2>div.grid,.fm-form details>div.pt-2>textarea:first-of-type{grid-column:1/-1}
-@media (max-width:1000px){.fm-form details>div.pt-2{grid-template-columns:1fr}}
-@media (max-width:1000px){.fm-grid{grid-template-columns:1fr}}
+@media (max-width:1000px){.fm-form details>div.pt-2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1000px){.fm-grid{grid-template-columns:minmax(0,1fr)}}
 .fm-form .wd-card>.wd-h{margin-bottom:2px}
 @media (min-width:821px){.tl-wrap{padding-left:32px;padding-right:32px}.tl-topwrap{padding-left:32px;padding-right:32px}.tl-pop{right:max(32px,calc((100vw - 1680px) / 2 + 32px))}}
 .oc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
@@ -6541,6 +6548,9 @@ const Receipt = makeIcon('Receipt', 'FileText');
 const EuroIcon = makeIcon('Euro', 'Coins');
 const HeartIcon = makeIcon('HeartHandshake', 'Heart');
 const AlertIcon = makeIcon('CircleAlert', 'AlertCircle', 'Info');
+const Paperclip = makeIcon('Paperclip');
+const FolderOpen = makeIcon('FolderOpen', 'Folder');
+const ShieldPapier = makeIcon('ShieldCheck', 'Shield');
 
 // --- Apparence du livre : mêmes réglages que Thalie, rangés à part ---
 const LDH_PRESET_COLORS = { bg: '#F5EEE2', surface: '#FFFFFF', primary: '#2C2927', accent: '#B4233C', highlight: '#FBD85D', text: '#33302E' };
@@ -7015,7 +7025,7 @@ const LIVRE_CSS = String.raw`
 .ldh-stack{display:flex;flex-direction:column;gap:16px}
 .ldh-grid2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:20px}
 @media (min-width:1001px){.ldh-grid2.ldh-wide{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
-@media (max-width:1000px){.ldh-grid2{grid-template-columns:1fr}.ldh-coverlay{display:flex!important;flex-direction:column}.ldh-coverlay>.ldh-stack{display:contents}.ldh-o1{order:1}.ldh-o2{order:2}.ldh-o3{order:3}.ldh-o4{order:4}.ldh-o5{order:5}}
+@media (max-width:1000px){.ldh-grid2{grid-template-columns:minmax(0,1fr)}.ldh-grid2>*{min-width:0}.ldh-coverlay{display:flex!important;flex-direction:column}.ldh-coverlay>.ldh-stack{display:contents}.ldh-o1{order:1}.ldh-o2{order:2}.ldh-o3{order:3}.ldh-o4{order:4}.ldh-o5{order:5}}
 .ldh-cover{position:relative;padding:30px 34px 26px}
 .ldh-cover:after{content:"";position:absolute;inset:10px;border:1px solid var(--border);border-radius:calc(var(--r3) - 6px);pointer-events:none}
 .ldh-eyebrow{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-text)}
@@ -7029,14 +7039,14 @@ const LIVRE_CSS = String.raw`
 .ldh-todo{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45}
 .ldh-todo input{width:18px;height:18px;margin-top:1px;accent-color:var(--primary);flex:none}
 .ldh-pages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-@media (max-width:520px){.ldh-pages{grid-template-columns:1fr}}
+@media (max-width:520px){.ldh-pages{grid-template-columns:minmax(0,1fr)}}
 .ldh-pagebtn{display:flex;gap:10px;align-items:center;text-align:left;padding:9px 12px;border-radius:var(--r2);background:var(--soft2);font-size:12.5px;color:var(--text);min-height:44px}
 .ldh-pagebtn.mine{background:var(--tint)}
 .ldh-num{font-family:var(--font-heading);font-weight:700;font-size:20px;color:var(--accent-text);width:24px;text-align:right;flex:none}
 .ldh-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 .ldh-months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 @media (max-width:1100px){.ldh-months{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:600px){.ldh-months{grid-template-columns:1fr}}
+@media (max-width:600px){.ldh-months{grid-template-columns:minmax(0,1fr)}}
 .ldh-month h3{font-family:var(--font-heading);font-size:22px;font-weight:700;margin:0 0 4px}
 .ldh-ev{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.4}
 .ldh-ev-d{font-family:var(--font-heading);font-weight:700;font-size:19px;line-height:1;color:var(--accent-text);width:26px;text-align:right;flex:none}
@@ -7058,6 +7068,9 @@ const LIVRE_CSS = String.raw`
 .ldh-check input{width:18px;height:18px;margin-top:2px;accent-color:var(--primary);flex:none}
 .ldh-tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r2)}
 .ldh-table{width:100%;border-collapse:collapse;font-size:13px}
+.ldh-tablewrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px}
+.ldh-title{overflow-wrap:anywhere;hyphens:auto}
+.ldh-article,.ldh-article *{overflow-wrap:break-word}
 .ldh-table th{text-align:left;background:var(--soft2);font-weight:700;padding:8px 10px}
 .ldh-table td{padding:8px 10px;border-top:1px solid var(--border);vertical-align:top}
 .ldh-link{color:var(--accent-text);text-decoration:underline}
@@ -7109,7 +7122,7 @@ const LIVRE_CSS = String.raw`
 .sa-top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
 .sa-row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
 .sa-row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
-@media (max-width:1000px){.sa-top,.sa-row3,.sa-row2{grid-template-columns:1fr}}
+@media (max-width:1000px){.sa-top,.sa-row3,.sa-row2{grid-template-columns:minmax(0,1fr)}}
 .sa-hero{gap:14px;padding:28px 30px;background:linear-gradient(135deg,var(--surface) 0 55%,var(--tint) 100%)}
 .sa-when{display:flex;align-items:center;gap:14px}
 .sa-count{flex:none;min-width:64px;padding:10px 12px;border-radius:18px;background:var(--accent);color:var(--on-accent);text-align:center}
@@ -7177,6 +7190,42 @@ const LIVRE_CSS = String.raw`
 .ldh-bubble{position:fixed;left:16px;right:16px;bottom:104px;z-index:200;display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:16px;background:var(--primary,#2b2724);color:var(--on-primary,#fff);font-size:14px;line-height:1.45;box-shadow:0 18px 40px -16px rgba(0,0,0,.55);animation:ldhBub .18s ease-out}
 .ldh-bubble b{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
 @media (hover:none),(max-width:820px){.ldh-term:hover:after,.ldh-term.open:after{content:none}.ldh-term.open{background:color-mix(in srgb,var(--accent) 18%,transparent);border-radius:4px}}
+.sa-pyears{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sa-psearch{margin-left:auto;min-width:220px;flex:0 1 300px}
+.sa-plays{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:20px;align-items:start}
+.sa-plays>*,.sa-pgrid>*{min-width:0}
+.sa-pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.sa-pcat.empty{opacity:.8}
+.sa-pcount{min-width:26px;height:26px;padding:0 8px;border-radius:99px;background:var(--soft2);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.sa-needic{width:34px;height:34px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none;color:var(--ink-fixed)}
+.sa-need{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--border)}
+.sa-need b{font-size:13.5px}
+.sa-need.ok b{color:var(--t5);text-decoration:line-through;text-decoration-color:var(--t4)}
+.sa-prow{display:flex;align-items:center;gap:8px}
+.sa-pfile{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;padding:8px 10px;border-radius:14px;background:var(--soft2);transition:background .15s;color:var(--text)}
+.sa-pfile:hover{background:var(--soft3)}
+.sa-pfile b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sa-pfile .ldh-note{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sa-pext{width:38px;height:44px;border-radius:9px;background:var(--surface-solid);border:1px solid var(--border2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;flex:none;color:var(--accent-text)}
+.sa-pext small{font-size:8.5px;font-weight:800;letter-spacing:.04em;color:var(--t5)}
+.sa-padd{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px;border-radius:14px;border:1.5px dashed var(--border3);font-size:12px;font-weight:600;color:var(--t5)}
+.sa-padd:hover{border-color:var(--accent);color:var(--accent-text)}
+.sa-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:22px 16px;border-radius:var(--r3);border:2px dashed var(--border3);background:var(--soft);cursor:pointer;color:var(--text);transition:border-color .15s,background .15s}
+.sa-drop:hover,.sa-drop.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--soft))}
+.sa-drop.has{border-style:solid;border-color:var(--accent)}
+.sa-drop svg{color:var(--accent-text)}
+.sa-pnote{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:12px}
+.sa-pnote svg{flex:none;margin-top:2px}
+.sa-psheet{display:flex;flex-direction:column;gap:14px;width:min(600px,94vw)}
+.sa-plabel{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:var(--t6)}
+.sa-plabel .wd-field{font-size:14px;font-weight:400;padding:11px 12px}
+.sa-pteaser{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:14px;background:var(--soft2);font-size:13px;font-weight:600;color:var(--text);text-align:left}
+.sa-pteaser:hover{background:var(--soft3)}
+.sa-proof{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:55;width:min(520px,calc(100vw - 28px));display:flex;align-items:center;gap:10px;padding:12px 12px 12px 14px;border-radius:22px;background:var(--surface-solid);border:1px solid var(--edge);box-shadow:0 24px 48px -20px rgba(0,0,0,.45);color:var(--text);animation:ldhBub .25s ease-out}
+.sa-proof b{font-size:13.5px}
+.sa-danger{background:var(--accent)!important;color:var(--on-accent)!important;border-color:var(--accent)!important}
+@media (max-width:1000px){.sa-plays{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:820px){.sa-pgrid{grid-template-columns:minmax(0,1fr);gap:10px}.sa-pcat.empty{flex-direction:row;align-items:center;padding:10px 12px}.sa-pcat.empty>.wd-row{flex:1}.sa-pcat.empty .sa-pcount{display:none}.sa-pcat.empty .sa-padd{padding:8px 12px;border-style:solid;border-width:1px}.sa-psearch{margin-left:0;flex:1 1 100%}.sa-proof{bottom:160px}}
 .sa-dotn{position:absolute;top:-8px;right:-10px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--primary);color:var(--on-primary);font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid var(--surface-solid)}
 .tl-main2 details.sa-donedet,.sa-donedet{border:0!important;background:none!important;padding:0!important;box-shadow:none!important}
 .sa-donesum{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px}
@@ -7224,7 +7273,7 @@ function LdhPageIcon({ id, size = 30 }) {
   return <span className="ldh-pico" style={{ background: bg, width: size, height: size }} aria-hidden="true"><I className="w-4 h-4" /></span>;
 }
 
-const LDH_NAVS = [['couverture', 'Accueil', Home], ['calendrier', 'Mon année', CalendarIcon], ['pages', 'Fiches', Library], ['situation', 'Ma situation', UserRound]];
+const LDH_NAVS = [['couverture', 'Accueil', Home], ['calendrier', 'Mon année', CalendarIcon], ['pages', 'Fiches', Library], ['papiers', 'Mes papiers', FolderOpen], ['situation', 'Ma situation', UserRound]];
 
 function LdhNav({ tab, go, hasUpdate }) {
   return (
@@ -7240,7 +7289,7 @@ function LdhNav({ tab, go, hasUpdate }) {
 }
 
 function LdhDock({ tab, go }) {
-  const items = [['couverture', 'Accueil', Home], ['calendrier', 'Mon année', CalendarIcon], ['pages', 'Fiches', Library], ['situation', 'Situation', UserRound]];
+  const items = [['couverture', 'Accueil', Home], ['calendrier', 'Année', CalendarIcon], ['pages', 'Fiches', Library], ['papiers', 'Papiers', FolderOpen], ['situation', 'Situation', UserRound]];
   return (
     <nav className="tl-dock" aria-label="Navigation mobile du Statut Artiste Auteur">
       {items.map(([id, label, Icon]) => <button key={id} className={tab === id || (id === 'pages' && (tab.startsWith('page:') || tab === 'glossaire')) ? 'on' : ''} onClick={() => go(id)}><Icon className="w-5 h-5" />{label}</button>)}
@@ -7313,7 +7362,7 @@ function LdhDoneList({ done, snooze, undoDone, undoLater, go }) {
 }
 
 // --- Couverture ---
-function LdhCouverture({ ev, done, snooze, onDone, onLater, undoDone, undoLater, go, sit, bar, hasUpdate }) {
+function LdhCouverture({ ev, done, snooze, onDone, onLater, undoDone, undoLater, go, sit, bar, hasUpdate, papiers = [] }) {
   const [tipShift, setTipShift] = useState(0);
   const a = sit.answers || {};
   const label = (q, v) => { const Q = LDH_QUESTIONS.find(x => x.id === q); const o = Q && Q.opts && Q.opts.find(x => x[0] === v); return o ? o[1] : ''; };
@@ -7388,6 +7437,9 @@ function LdhCouverture({ ev, done, snooze, onDone, onLater, undoDone, undoLater,
           <div className="sa-bar"><i style={{ width: pct + '%' }} /></div>
           <small className="ldh-note" style={{ fontSize: 12.5 }}>{open === 0 ? 'Tout est fait, bravo !' : `Encore ${open} étape${open > 1 ? 's' : ''} d’ici un an.`}</small>
           <div className="sa-badges">{badges.map(([t, on, c]) => <span key={t} className={`sa-badge ${on ? '' : 'off'}`} style={on ? { background: c } : undefined}>{on ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}{t}</span>)}</div>
+          {(() => { const y = ldhToday().getFullYear(); const att = ldhPapiersAttendus(ev, y); const miss = att.filter(a => !ldhPapierHas(papiers, a, y)).length; return att.length > 0 && (
+            <button className="sa-pteaser" onClick={() => go('papiers')}><FolderOpen className="w-4 h-4" /><span style={{ flex: 1 }}>{miss === 0 ? `Tous tes papiers ${y} sont rangés` : `${miss} papier${miss > 1 ? 's' : ''} à rassembler pour ${y}`}</span><ChevronRight className="w-4 h-4" /></button>
+          ); })()}
           {chips.length > 0 && <div className="sa-chips">{chips.map(c => <span key={c} className="ldh-chip">{c}</span>)}<button className="ldh-link" style={{ fontSize: 12 }} onClick={() => go('situation')}>Modifier</button></div>}
         </section>
       </div>
@@ -7604,7 +7656,7 @@ function LdhGlossaire({ go, initial }) {
 }
 
 // --- Une page du livre ---
-function LdhPage({ id, ev, done, toggle, onDone, onLater, go, motsCles, setMotsCles, relire, setRelire }) {
+function LdhPage({ id, ev, done, toggle, onDone, onLater, go, motsCles, setMotsCles, relire, setRelire, papiers = [], onAddPapier, onOpenPapier }) {
   const [kwDraft, setKwDraft] = useState('');
   useEffect(() => { window.scrollTo(0, 0); }, [id]);
   const p = LDH_PAGES.find(x => x.id === id);
@@ -7674,6 +7726,14 @@ function LdhPage({ id, ev, done, toggle, onDone, onLater, go, motsCles, setMotsC
       </article>
       <aside className="ldh-stack">
         <div className="ldh-desk">{pourToiBox}</div>
+        {(() => { const ts = LDH_PAPIER_TYPES().filter(T => T.page === id).map(T => T.id); if (!ts.length) return null; const mesP = papiers.filter(x => ts.includes(x.type)).slice(0, 5); return (
+          <section className="wd-card">
+            <div className="wd-row"><h2 className="wd-h2" style={{ fontSize: 15 }}>Mes papiers</h2><button className="wd-sp ldh-link" style={{ fontSize: 12 }} onClick={() => go('papiers')}>Tout voir</button></div>
+            {mesP.length === 0 && <p className="ldh-note" style={{ margin: 0 }}>Aucun papier rangé pour cette fiche.</p>}
+            {mesP.map(x => <button key={x.id} className="sa-pfile" onClick={() => onOpenPapier(x)}><span className="sa-pext"><FileIcon className="w-4 h-4" /></span><span style={{ flex: 1, minWidth: 0 }}><b>{x.name}</b><span className="ldh-note">{x.year}</span></span></button>)}
+            <button className="wd-btn" style={{ alignSelf: 'flex-start' }} onClick={() => onAddPapier({ type: ts[0], year: ldhToday().getFullYear() })}><Plus className="w-3.5 h-3.5" />Ajouter un papier</button>
+          </section>
+        ); })()}
         <section className="wd-card">
           <h2 className="wd-h2" style={{ fontSize: 15 }}>Mes mots-clés</h2>
           <div className="ldh-opts">{p.kw.map(k => <span key={k} className="ldh-chip">{k}</span>)}{mine.map(k => <button key={k} className="ldh-chip" title="Retirer" onClick={() => setMotsCles(m => ({ ...m, [id]: (m[id] || []).filter(x => x !== k) }))}>{k} ×</button>)}</div>
@@ -8058,6 +8118,157 @@ function applyGenre(g) {
   };
   Object.keys(sources).forEach(k => redo(sources[k], GENRE_ORIG[k]));
 }
+// --- MES PAPIERS : les justificatifs du statut, gardés dans le navigateur (IndexedDB « thalie-files »)
+// et donc inclus dans la sauvegarde .zip. La liste (sans les fichiers) se synchronise avec le reste.
+const LDH_PAPIER_TYPES = () => [
+  { id: 'affiliation', label: 'Affiliation', Icon: BadgeIcon, color: 'var(--p-mint)', page: '1' },
+  { id: 'declarations', label: 'Déclarations', Icon: FileIcon, color: 'var(--p-lav)', page: '2' },
+  { id: 'cotisations', label: 'Cotisations', Icon: EuroIcon, color: 'var(--p-peach)', page: '3' },
+  { id: 'impots', label: 'Impôts', Icon: Landmark, color: 'var(--p-blue)', page: '5' },
+  { id: 'factures', label: 'Factures', Icon: Receipt, color: 'var(--p-butter)', page: '6' },
+  { id: 'precompte', label: 'Précompte', Icon: ShieldPapier, color: 'var(--p-rose)', page: '1' },
+  { id: 'contrats', label: 'Contrats et droits', Icon: Paperclip, color: 'var(--p-pink)', page: '9' },
+  { id: 'aides', label: 'Aides', Icon: HeartIcon, color: 'var(--p-mint)', page: '10' },
+  { id: 'autres', label: 'Autres', Icon: FolderOpen, color: 'var(--soft3)', page: null }
+];
+const ldhPType = (id) => LDH_PAPIER_TYPES().find(t => t.id === id) || LDH_PAPIER_TYPES()[8];
+const LDH_RULE_PAPIER = { R05: 'affiliation', R06: 'precompte', R10: 'declarations', R11: 'declarations', R29: 'declarations', R12: 'cotisations', R13: 'cotisations', R14: 'cotisations', R15: 'cotisations', R40: 'declarations' };
+const ldhRuleType = (r) => LDH_RULE_PAPIER[r.id] || (LDH_PAPIER_TYPES().find(t => t.page === r.page) || {}).id || 'autres';
+// Les papiers attendus pour une année, selon la situation.
+function ldhPapiersAttendus(ev, year) {
+  if (!ev || ev.f.filled === 0) return [];
+  const ids = new Set(ev.active.map(r => r.id));
+  const l = [
+    { k: 'affiliation', n: 'Attestation d’affiliation', type: 'affiliation', once: true, why: 'Ta preuve de statut, souvent demandée (aides, banque, résidences).' },
+    { k: 'decl', n: `Accusé de déclaration Urssaf ${year}`, type: 'declarations', rule: 'R10', why: `La preuve que tu as déclaré tes revenus ${year - 1}.` },
+    { k: 'echeancier', n: `Échéancier de cotisations ${year}`, type: 'cotisations', why: 'Le calendrier de paiement reçu après ta déclaration.' },
+    { k: 'avis', n: `Avis d’impôt ${year}`, type: 'impots', why: 'Reçu l’été : c’est ton justificatif de revenus.' }
+  ];
+  if (ids.has('R06')) l.push({ k: 'dispense', n: `Dispense de précompte ${year}`, type: 'precompte', rule: 'R06', why: 'À envoyer à tes diffuseurs pour qu’ils ne prélèvent rien.' });
+  if (ids.has('R29')) l.push({ k: '2035', n: `Déclaration 2035 de ${year}`, type: 'declarations', rule: 'R29', why: 'Ta déclaration contrôlée, à garder avec ses justificatifs.' });
+  if (ids.has('R40')) l.push({ k: 'ircec', n: `Déclaration IRCEC ${year}`, type: 'declarations', rule: 'R40', why: 'Pour ta retraite complémentaire.' });
+  return l;
+}
+const ldhPapierHas = (papiers, a, year) => papiers.some(p => p.k === a.k && (a.once || p.year === year));
+const ldhKo = (n) => !n ? '' : n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' Ko' : (n / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo';
+
+function LdhPapierRow({ p, onOpen, onDelete }) {
+  const [sure, setSure] = useState(false);
+  const img = (p.mime || '').startsWith('image/');
+  return (
+    <div className="sa-prow">
+      <button className="sa-pfile" onClick={() => onOpen(p)} title="Ouvrir">
+        <span className="sa-pext">{img ? <ImageIcon className="w-4 h-4" /> : <FileIcon className="w-4 h-4" />}<small>{img ? 'Photo' : (p.fname || '').split('.').pop().toUpperCase().slice(0, 4) || 'PDF'}</small></span>
+        <span style={{ flex: 1, minWidth: 0 }}><b>{p.name}</b><span className="ldh-note">{p.year}{p.size ? ' · ' + ldhKo(p.size) : ''}{p.rule ? ' · ' + ((LDH_RULES.find(r => r.id === p.rule) || {}).t || '') : ''}</span></span>
+      </button>
+      <button className={`wd-ib ${sure ? 'sa-danger' : ''}`} style={sure ? { width: 'auto', padding: '0 12px', borderRadius: 99, fontSize: 12, fontWeight: 600 } : undefined} onClick={() => sure ? onDelete(p) : (setSure(true), setTimeout(() => setSure(false), 3000))} aria-label={`Supprimer ${p.name}`} title="Supprimer">{sure ? 'Supprimer ?' : <Trash2 className="w-3.5 h-3.5" />}</button>
+    </div>
+  );
+}
+
+function LdhPapiers({ ev, papiers, onAdd, onOpen, onDelete, go }) {
+  const now = ldhToday().getFullYear();
+  const [year, setYear] = useState(now);
+  const [q, setQ] = useState('');
+  const [drag, setDrag] = useState(false);
+  const years = [...new Set([now, now - 1, now - 2, ...papiers.map(p => p.year)])].sort((a, b) => b - a);
+  const attendus = ldhPapiersAttendus(ev, year);
+  const manquants = attendus.filter(a => !ldhPapierHas(papiers, a, year));
+  const nOk = attendus.length - manquants.length;
+  const list = papiers.filter(p => (year === 'tous' || p.year === year) && (!q.trim() || ldhNorm(p.name + ' ' + (p.fname || '') + ' ' + ldhPType(p.type).label).includes(ldhNorm(q))));
+  const types = LDH_PAPIER_TYPES();
+  const drop = (e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) onAdd({ file: f, year: year === 'tous' ? now : year }); };
+  return (
+    <div className="ldh-stack">
+      <div className="wd-row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div><h1 className="ldh-title" style={{ fontSize: 38, margin: 0 }}>Mes papiers</h1><p className="ldh-note" style={{ margin: '4px 0 0' }}>Tes justificatifs, rangés au même endroit que tes démarches.</p></div>
+        <button className="wd-btn wd-coralbtn sa-big wd-sp" style={{ alignSelf: 'flex-end' }} onClick={() => onAdd({ year: year === 'tous' ? now : year })}><Plus className="w-4 h-4" />Ajouter un papier</button>
+      </div>
+      <div className="sa-pyears" role="tablist" aria-label="Année">
+        {years.map(y => <button key={y} role="tab" aria-selected={year === y} className={`ldh-opt ${year === y ? 'on' : ''}`} onClick={() => setYear(y)}>{y}</button>)}
+        <button role="tab" aria-selected={year === 'tous'} className={`ldh-opt ${year === 'tous' ? 'on' : ''}`} onClick={() => setYear('tous')}>Toutes</button>
+        <label className="ldh-search sa-psearch"><Search className="w-4 h-4" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un papier" aria-label="Chercher un papier" /></label>
+      </div>
+      <div className="sa-plays">
+        <div className="ldh-stack">
+          {year !== 'tous' && attendus.length > 0 && (
+            <section className="wd-card sa-pneed">
+              <p className="sa-eyebrow" style={{ margin: 0 }}>À rassembler pour {year}</p>
+              <div className="sa-score" style={{ marginTop: 2 }}><b style={{ fontSize: 40 }}>{nOk}</b><span>/ {attendus.length} papiers rangés</span></div>
+              <div className="sa-bar"><i style={{ width: (attendus.length ? nOk / attendus.length * 100 : 0) + '%' }} /></div>
+              {attendus.map(a => { const ok = ldhPapierHas(papiers, a, year); const T = ldhPType(a.type); return (
+                <div key={a.k} className={`sa-need ${ok ? 'ok' : ''}`}>
+                  <span className="sa-needic" style={{ background: ok ? 'var(--p-mint)' : T.color }}>{ok ? <Check className="w-4 h-4" /> : <T.Icon className="w-4 h-4" />}</span>
+                  <span style={{ flex: 1, minWidth: 0 }}><b>{a.n}</b>{!ok && <span className="ldh-note" style={{ display: 'block' }}>{a.why}</span>}</span>
+                  {!ok && <button className="wd-btn" onClick={() => onAdd({ k: a.k, name: a.n, type: a.type, year, rule: a.rule })}><Plus className="w-3.5 h-3.5" />Ajouter</button>}
+                </div>
+              ); })}
+            </section>
+          )}
+          <label className={`sa-drop ${drag ? 'on' : ''}`} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={drop}>
+            <input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; if (f) onAdd({ file: f, year: year === 'tous' ? now : year }); e.target.value = ''; }} />
+            <Upload className="w-5 h-5" />
+            <b>Dépose un PDF ou une photo ici</b>
+            <span className="ldh-note">ou touche pour choisir · au téléphone, tu peux photographier un courrier</span>
+          </label>
+          <p className="ldh-note sa-pnote"><ShieldPapier className="w-3.5 h-3.5" />Les fichiers restent sur cet appareil et partent dans ta sauvegarde .zip. Ils ne sont envoyés nulle part.</p>
+        </div>
+        <div className="sa-pgrid">
+          {types.map(T => { const docs = list.filter(p => p.type === T.id); if (docs.length === 0 && (q.trim() || T.id === 'autres')) return null; return (
+            <section key={T.id} className={`wd-card sa-pcat ${docs.length ? '' : 'empty'}`}>
+              <div className="wd-row" style={{ justifyContent: 'flex-start', gap: 10 }}>
+                <span className="sa-needic" style={{ background: T.color }}><T.Icon className="w-4 h-4" /></span>
+                <b style={{ flex: 1, fontSize: 14.5 }}>{T.label}</b>
+                <span className="sa-pcount">{docs.length}</span>
+              </div>
+              {docs.map(p => <LdhPapierRow key={p.id} p={p} onOpen={onOpen} onDelete={onDelete} />)}
+              {docs.length === 0 && <button className="sa-padd" onClick={() => onAdd({ type: T.id, year: year === 'tous' ? now : year })}><Plus className="w-3.5 h-3.5" />Ajouter</button>}
+              {docs.length > 0 && T.page && <button className="ldh-link" style={{ alignSelf: 'flex-start', fontSize: 12 }} onClick={() => go('page:' + T.page)}>Voir la fiche</button>}
+            </section>
+          ); })}
+          {q.trim() && list.length === 0 && <p className="ldh-note">Aucun papier ne correspond à « {q} ».</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LdhPapierSheet({ init, ev, onClose, onSave }) {
+  const now = ldhToday().getFullYear();
+  const [file, setFile] = useState(init.file || null);
+  const [name, setName] = useState(init.name || (init.file ? init.file.name.replace(/\.[^.]+$/, '') : ''));
+  const [type, setType] = useState(init.type || 'autres');
+  const [year, setYear] = useState(init.year || now);
+  const [rule, setRule] = useState(init.rule || '');
+  const [busy, setBusy] = useState(false);
+  const rules = ev.active.filter(r => r.prio !== 'info' || r.check);
+  const pick = (f) => { if (!f) return; setFile(f); if (!name) setName(f.name.replace(/\.[^.]+$/, '')); };
+  const save = async (e) => { e.preventDefault(); if (!file || !name.trim()) return; setBusy(true); await onSave({ file, name: name.trim(), type, year: Number(year), rule: rule || undefined, k: init.k }); setBusy(false); };
+  return (
+    <>
+      <div className="tl-scrim" onClick={onClose} />
+      <form className="tl-sheet sa-psheet" role="dialog" aria-label="Ajouter un papier" onSubmit={save}>
+        <div className="tl-handle" />
+        <div className="wd-row"><h3 className="wd-h2">{init.k ? init.name : 'Ajouter un papier'}</h3><button type="button" className="wd-ib wd-sp" onClick={onClose} aria-label="Fermer"><XIcon className="w-4 h-4" /></button></div>
+        {init.rule && <p className="ldh-note" style={{ margin: 0 }}>Pour garder la preuve de « {(LDH_RULES.find(r => r.id === init.rule) || {}).t} ».</p>}
+        <label className={`sa-drop ${file ? 'has' : ''}`}>
+          <input type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => pick(e.target.files && e.target.files[0])} />
+          {file ? <><FileIcon className="w-5 h-5" /><b>{file.name}</b><span className="ldh-note">{ldhKo(file.size)} · touche pour changer</span></> : <><Upload className="w-5 h-5" /><b>Choisir un PDF ou une photo</b><span className="ldh-note">au téléphone, tu peux photographier le papier</span></>}
+        </label>
+        <label className="sa-plabel">Nom<input className="wd-field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Attestation d’affiliation" /></label>
+        <div className="sa-plabel">Type
+          <div className="ldh-opts">{LDH_PAPIER_TYPES().map(T => <button type="button" key={T.id} className={`ldh-opt ${type === T.id ? 'on' : ''}`} onClick={() => setType(T.id)}>{T.label}</button>)}</div>
+        </div>
+        <div className="wd-two">
+          <label className="sa-plabel">Année<select className="wd-field" value={year} onChange={(e) => setYear(e.target.value)}>{[now + 1, now, now - 1, now - 2, now - 3, now - 4].map(y => <option key={y} value={y}>{y}</option>)}</select></label>
+          <label className="sa-plabel">Lié à une démarche<select className="wd-field" value={rule} onChange={(e) => setRule(e.target.value)}><option value="">Aucune</option>{rules.map(r => <option key={r.id} value={r.id}>{r.t}</option>)}</select></label>
+        </div>
+        <button className="wd-btn wd-coralbtn wd-wide" disabled={!file || !name.trim() || busy}>{busy ? 'Rangement…' : 'Ranger ce papier'}</button>
+      </form>
+    </>
+  );
+}
+
 function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setBgImage, notify, onWin }) {
   const [sit, setSit] = usePersistentState('thalie.livre.situation', LDH_SIT_DEFAUT);
   const [done, setDone] = usePersistentState('thalie.livre.done', {});
@@ -8067,6 +8278,22 @@ function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setB
   const [relire, setRelire] = usePersistentState('thalie.livre.relire', []);
   const [motsCles, setMotsCles] = usePersistentState('thalie.livre.motscles', {});
   const [glossQ, setGlossQ] = useState('');
+  const [papiers, setPapiers] = usePersistentState('thalie.livre.papiers', []);
+  const [addP, setAddP] = useState(null);
+  const [proof, setProof] = useState(null);
+  const savePapier = async (m) => {
+    const id = 'pp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { await saveFile(id, m.file); } catch (e) { notify('Le navigateur n’a pas pu garder ce fichier : place insuffisante ?'); return; }
+    setPapiers(l => [{ id, k: m.k, name: m.name, type: m.type, year: m.year, rule: m.rule, fname: m.file.name, mime: m.file.type, size: m.file.size, added: new Date().toISOString() }, ...l]);
+    setAddP(null);
+    notify('Papier rangé dans « ' + ldhPType(m.type).label + ' ».');
+  };
+  const openPapier = async (p) => {
+    let f = null; try { f = await loadFile(p.id); } catch (e) { /* rien */ }
+    if (!f) { notify('Ce fichier est resté sur un autre appareil : restaure ta sauvegarde .zip pour l’avoir ici.'); return; }
+    const url = URL.createObjectURL(f); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  };
+  const deletePapier = (p) => { deleteFile(p.id).catch(() => {}); setPapiers(l => l.filter(x => x.id !== p.id)); notify('Papier supprimé.'); };
   const bar = ldhBaremesOf(rawBar);
   const ev = ldhEvaluate(sit, bar, bs);
   const toggle = (id) => setDone(d => ({ ...d, [id]: !d[id] }));
@@ -8076,6 +8303,7 @@ function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setB
     const key = d && ldhIsDated(r) ? ldhKey(r, d) : r.id;
     setDone(x => ({ ...x, [key]: new Date().toISOString() }));
     setBoom(Date.now());
+    if (LDH_RULE_PAPIER[r.id]) { setProof({ r, year: (d || ldhToday()).getFullYear(), t: Date.now() }); }
     if (onWin) onWin();
     notify('Fait ! Une belle étape franchie');
   };
@@ -8089,17 +8317,27 @@ function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setB
       {header({ nav: <LdhNav tab={tab} go={goTo} hasUpdate={hasUpdate} /> })}
       <div className="tl-wrap">
         <main className="tl-main2">
-          {tab === 'couverture' && <LdhCouverture ev={ev} done={done} snooze={snooze} onDone={onDone} onLater={onLater} undoDone={undoDone} undoLater={undoLater} go={goTo} sit={sit} bar={bar} hasUpdate={hasUpdate} />}
+          {tab === 'couverture' && <LdhCouverture ev={ev} done={done} snooze={snooze} onDone={onDone} onLater={onLater} undoDone={undoDone} undoLater={undoLater} go={goTo} sit={sit} bar={bar} hasUpdate={hasUpdate} papiers={papiers} />}
           {tab === 'calendrier' && <LdhCalendrier ev={ev} go={goTo} notify={notify} sit={sit} done={done} onDone={onDone} undoDone={undoDone} />}
           {tab === 'pages' && <LdhPages ev={ev} go={goTo} motsCles={motsCles} done={done} />}
           {tab === 'glossaire' && <LdhGlossaire go={goTo} initial={glossQ} />}
-          {tab.startsWith('page:') && <LdhPage id={tab.slice(5)} ev={ev} done={done} toggle={toggle} onDone={onDone} onLater={onLater} go={goTo} motsCles={motsCles} setMotsCles={setMotsCles} relire={relire} setRelire={setRelire} />}
+          {tab.startsWith('page:') && <LdhPage id={tab.slice(5)} ev={ev} done={done} toggle={toggle} onDone={onDone} onLater={onLater} go={goTo} motsCles={motsCles} setMotsCles={setMotsCles} relire={relire} setRelire={setRelire} papiers={papiers} onAddPapier={setAddP} onOpenPapier={openPapier} />}
+          {tab === 'papiers' && <LdhPapiers ev={ev} papiers={papiers} onAdd={setAddP} onOpen={openPapier} onDelete={deletePapier} go={goTo} />}
           {tab === 'situation' && <LdhSituation sit={sit} setSit={setSit} ev={ev} bar={bar} bs={bs} />}
           {tab === 'maj' && <LdhMaj bar={bar} setBar={setBar} barHist={barHist} setBarHist={setBarHist} setRelire={setRelire} notify={notify} go={goTo} />}
           {tab === 'reglages' && <LdhReglages bs={bs} setBs={setBs} thalieSettings={thalieSettings} bgImage={bgImage} setBgImage={setBgImage} notify={notify} />}
         </main>
       </div>
       <LdhDock tab={tab} go={goTo} />
+      {addP && <LdhPapierSheet init={addP} ev={ev} onClose={() => setAddP(null)} onSave={savePapier} />}
+      {proof && !addP && (
+        <div key={proof.t} className="sa-proof" role="status">
+          <span className="sa-needic" style={{ background: 'var(--p-mint)' }}><Paperclip className="w-4 h-4" /></span>
+          <span style={{ flex: 1, minWidth: 0 }}><b>Tu veux garder la preuve ?</b><span className="ldh-note" style={{ display: 'block' }}>Joins le justificatif de « {proof.r.t} ».</span></span>
+          <button className="wd-btn wd-coralbtn" onClick={() => { setAddP({ type: ldhRuleType(proof.r), year: proof.year, rule: proof.r.id }); setProof(null); }}>Joindre</button>
+          <button className="wd-ib" aria-label="Plus tard" onClick={() => setProof(null)}><XIcon className="w-4 h-4" /></button>
+        </div>
+      )}
       {boom > 0 && <div key={boom} className="sa-boom" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i key={i} style={{ '--a': (i * 360 / 16) + 'deg', '--c': ['var(--p-peach)', 'var(--p-lav)', 'var(--p-mint)', 'var(--p-butter)', 'var(--accent)', 'var(--p-pink)'][i % 6] }} />)}</div>}
     </>
   );

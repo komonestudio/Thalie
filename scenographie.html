@@ -1006,18 +1006,28 @@ function guide(){
 $('fv').addEventListener('input',resize);$('fmt').onchange=guide;$('res').addEventListener('change',guide);
 const gal=[];let shotN=0;
 function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}h${p(d.getMinutes())}`}
+/* Sur téléphone, la mémoire graphique est limitée (iPhone : environ 16 millions de pixels par image) :
+   on photographie moins grand et sans suréchantillonnage, sinon la photo échoue sans prévenir. */
+const MOBILE=matchMedia('(pointer:coarse)').matches||/iPhone|iPad|Android/i.test(navigator.userAgent);
 function shoot(silent,label){
- const W=stage.clientWidth,H=stage.clientHeight,a=W/H,r=FM[$('fmt').value],q=+$('res').value,fov=+$('fv').value;
+ try{return shootRaw(silent,label,MOBILE?Math.min(+$('res').value,2000):+$('res').value)}
+ catch(err){console.error(err);try{resize();hl.visible=true;upd()}catch(e2){}
+  try{const e=shootRaw(silent,label,1400);note('Photo prise en taille réduite : ton appareil n’a pas assez de mémoire pour la grande taille.');return e}
+  catch(err2){console.error(err2);try{resize();upd()}catch(e3){}note('La photo n’a pas pu être prise sur cet appareil. Essaie une taille plus petite.');return null}}
+}
+function shootRaw(silent,label,q){
+ const W=stage.clientWidth,H=stage.clientHeight,a=W/H,r=FM[$('fmt').value],fov=+$('fv').value;
  const pw=r>=1?q:Math.round(q*r),ph_=r>=1?Math.round(q/r):q;
  const f=r>a?2*Math.atan(Math.tan(fov*PI/360)*a/r)*180/PI:fov;
  const gl=renderer.getContext(),mx=Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),gl.getParameter(gl.MAX_VIEWPORT_DIMS)[0],8192);
- const ss=Math.max(1,Math.min(2,mx/Math.max(pw,ph_),Math.sqrt(26e6/(pw*ph_)))),W2=Math.round(pw*ss),H2=Math.round(ph_*ss);
+ const ss=MOBILE?1:Math.max(1,Math.min(2,mx/Math.max(pw,ph_),Math.sqrt(26e6/(pw*ph_)))),W2=Math.round(pw*ss),H2=Math.round(ph_*ss);
  const hv=hl.visible,dv=dimG.visible;hl.visible=dimG.visible=false;
  sun.shadow.mapSize.set(4096,4096);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
  renderer.setPixelRatio(1);renderer.setSize(W2,H2,false);cam.aspect=r;cam.fov=f;upd();
  renderer.shadowMap.needsUpdate=true;renderRefl(W2/2,H2/2,CAM.shift);renderer.render(scene,cam);postAO(W2,H2);
  const oc=document.createElement('canvas');oc.width=pw;oc.height=ph_;const ox=oc.getContext('2d');ox.imageSmoothingEnabled=true;ox.imageSmoothingQuality='high';ox.drawImage(renderer.domElement,0,0,pw,ph_);
  const url=oc.toDataURL('image/jpeg',.94);
+ if(!url||url.length<1000)throw new Error('photo vide');
  sun.shadow.mapSize.set(2048,2048);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
  resize();hl.visible=hv;dimG.visible=dv;upd();
  const e={url,label,name:`scenographie_${stamp()}_${++shotN}${label?'_'+label.normalize('NFD').replace(/[^\w-]+/g,'-'):''}.jpg`};

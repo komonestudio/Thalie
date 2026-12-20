@@ -112,6 +112,7 @@ const ChevronDown = makeIcon('ChevronDown');
 const BarChart = makeIcon('BarChart3', 'BarChart');
 const Camera = makeIcon('Camera');
 const Cuboid = makeIcon('Box', 'Cuboid', 'Package');
+const PriceTag = makeIcon('Tag', 'Tags', 'Ticket');
 const MenuIcon = makeIcon('Menu', 'AlignJustify');
 const Mic = makeIcon('Mic');
 const LayoutIcon = makeIcon('PanelsTopLeft', 'LayoutTemplate', 'Layout');
@@ -872,7 +873,7 @@ function buildNotifications({ postsList, contactsList, openCallsList, backup, st
 }
 
 // --- Widgets (chacun lit tes vraies données) ---
-const WIDGET_DEFAULT_D = [['profil', 1], ['candid', 2], ['today', 2], ['thalie', 1], ['atelier', 3], ['sceno', 1]];
+const WIDGET_DEFAULT_D = [['profil', 1], ['candid', 2], ['today', 2], ['thalie', 1], ['atelier', 3], ['sceno', 1], ['catalogue', 1]];
 const WIDGET_DEFAULT_M = [['profil', 1], ['candid', 1], ['today', 1], ['timer', 1]];
 const WIDGET_PRESETS = {
   'Complet': WIDGET_DEFAULT_D,
@@ -1161,14 +1162,33 @@ function buildWidgets(c) {
       render: (size) => {
         const imgs = media.filter(m => m.type === 'image' && !(m.tags || []).includes('scénographie') && (m.fileId || /^https?:/.test(m.url || '')));
         const shots = media.filter(m => (m.tags || []).includes('scénographie')).length;
+        const fromCat = (Array.isArray(catalogueData().oeuvres) ? catalogueData().oeuvres : []).filter(o => o && o.image).length;
         return (
           <WCard title="Scénographie 3D" icon={Cuboid}>
             <small>Accroche tes œuvres dans une salle réaliste, cadre la vue et photographie-la pour ton portfolio.</small>
             <div className="wd-chips">
               <span className="wd-pill" style={{ background: 'var(--p-lav)', color: 'var(--ink-fixed)' }}>{imgs.length} image{imgs.length > 1 ? 's' : ''} à accrocher</span>
               {shots > 0 && <span className="wd-pill" style={{ background: 'var(--p-peach)', color: 'var(--ink-fixed)' }}>{shots} photo{shots > 1 ? 's' : ''} de salle</span>}
+              {fromCat > 0 && <span className="wd-pill" style={{ background: 'var(--p-butter)', color: 'var(--ink-fixed)' }}>{fromCat} œuvre{fromCat > 1 ? 's' : ''} du Catalogue</span>}
             </div>
             <button className="wd-btn wd-dark" style={{ alignSelf: 'flex-start' }} onClick={openSceno}><Cuboid className="w-3.5 h-3.5" />Ouvrir l’atelier 3D</button>
+          </WCard>
+        );
+      }
+    },
+    catalogue: {
+      t: 'Catalogue', d: 'Ton stock, tes ventes et tes dépenses de l’année.', Icon: PriceTag, sizes: [1, 2],
+      render: () => {
+        const s = catalogueSummary();
+        const eur = (v) => v.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+        return (
+          <WCard title="Catalogue" icon={PriceTag}>
+            <small>Ventes {s.year} : <b>{eur(s.ventes)}</b> · dépenses : <b>{eur(s.depenses)}</b></small>
+            <div className="wd-chips">
+              <span className="wd-pill" style={{ background: 'var(--p-butter)', color: 'var(--ink-fixed)' }}>{s.pieces} pièce{s.pieces > 1 ? 's' : ''} disponible{s.pieces > 1 ? 's' : ''}</span>
+              {s.goodies > 0 && <span className="wd-pill" style={{ background: 'var(--p-mint)', color: 'var(--ink-fixed)' }}>{s.goodies} goodie{s.goodies > 1 ? 's' : ''} en stock</span>}
+            </div>
+            <button className="wd-btn wd-dark" style={{ alignSelf: 'flex-start' }} onClick={openCatalogue}><PriceTag className="w-3.5 h-3.5" />Ouvrir le Catalogue</button>
           </WCard>
         );
       }
@@ -1422,7 +1442,8 @@ function ThalieSheet({ open, onClose, onPick }) {
 const SPACES = () => [
   ['thalie', 'Side Business', Briefcase, 'Atelier, posts, réseau et open calls', 'var(--p-peach)'],
   ['livre', 'Statut Artiste Auteur', BookOpen, 'Dates, démarches et pages pratiques', 'var(--p-lav)'],
-  ['sceno', 'Scénographie 3D', Cuboid, 'Tes œuvres mises en scène dans une salle', 'var(--p-mint)']
+  ['sceno', 'Scénographie 3D', Cuboid, 'Tes œuvres mises en scène dans une salle', 'var(--p-mint)'],
+  ['catalogue', 'Catalogue', PriceTag, 'Œuvres, stock, prix, ventes et dépenses', 'var(--p-butter)']
 ];
 const spaceOf = (id) => SPACES().find(x => x[0] === id) || SPACES()[0];
 const spaceLabel = (id) => spaceOf(id)[1];
@@ -3530,7 +3551,7 @@ async function readZip(file) {
   return { get, meta: (name) => map[name] };
 }
 
-const BACKUP_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno'];
+const BACKUP_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue'];
 
 const listFiles = async () => {
   const db = await openFilesDb();
@@ -4175,6 +4196,29 @@ const scenoScope = () => window.THALIE_SCOPE || '';
 const prepSceno = () => { try { window.localStorage.setItem('sceno.ctx', JSON.stringify({ pre: scenoScope(), filesDb: FILES_DB, at: Date.now() })); } catch (e) { /* facultatif */ } };
 // L'atelier s'ouvre comme un espace de Thalie (même en-tête, même menu) ; sans Thalie chargée, on ouvre la page seule.
 let scenoHook = null;
+let catalogueHook = null;
+const openCatalogue = () => {
+  prepSceno();
+  if (catalogueHook) { catalogueHook(); return; }
+  window.location.href = 'catalogue.html';
+};
+// Lecture seule du Catalogue (rangé dans « thalie.catalogue ») pour la tuile de l'accueil.
+// Tant que le Catalogue n'a pas été ouvert dans Thalie, on lit celui utilisé seul dans ce navigateur (premier compte seulement).
+const catalogueData = () => { try { return JSON.parse(lsGet('thalie.catalogue') || (window.THALIE_SCOPE ? null : lsGet('atelier-pendentifs-v5')) || 'null') || {}; } catch (e) { return {}; } };
+const catalogueSummary = () => {
+  const d = catalogueData(), year = String(new Date().getFullYear());
+  const oeuvres = Array.isArray(d.oeuvres) ? d.oeuvres : [];
+  const modeles = Array.isArray(d.modeles) ? d.modeles : [];
+  const n = (v) => parseFloat(v) || 0;
+  // Pour la TVA : les œuvres originales d'un côté ; les prints (reproductions) et les goodies avec les autres ventes.
+  let ventesOeuvres = 0, ventesAutres = 0, nbVentes = 0;
+  oeuvres.forEach(o => { if (o && o.vente && String(o.vente.date || '').slice(0, 4) === year) { nbVentes++; if (o.type === 'print') ventesAutres += n(o.vente.prix); else ventesOeuvres += n(o.vente.prix); } });
+  (Array.isArray(d.ventesGoodies) ? d.ventesGoodies : []).forEach(v => { if (v && String(v.date || '').slice(0, 4) === year) { nbVentes++; ventesAutres += n(v.prix) * n(v.qte); } });
+  const ventes = ventesOeuvres + ventesAutres;
+  let depenses = 0;
+  (Array.isArray(d.depenses) ? d.depenses : []).forEach(x => { if (x && String(x.date || '').slice(0, 4) === year) depenses += n(x.montant); });
+  return { pieces: oeuvres.filter(o => o && !o.vente).length, goodies: modeles.reduce((s, m) => s + n(m && m.stockQte), 0), ventes, ventesOeuvres, ventesAutres, nbVentes, depenses, year };
+};
 const openSceno = () => {
   prepSceno();
   if (scenoHook) { scenoHook(); return; }
@@ -5225,7 +5269,7 @@ const FB_CONFIG = {
   messagingSenderId: "71278820077",
   appId: "1:71278820077:web:d6bd73aa303f2daf50eae4"
 };
-const SYNC_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'widgets.d', 'widgets.m', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno'];
+const SYNC_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'widgets.d', 'widgets.m', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue'];
 const lsGet = (k) => { try { return window.localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { window.localStorage.setItem(k, v); } catch (e) { /* stockage plein */ } };
 
@@ -6680,10 +6724,13 @@ function ldhFacts(sit, bar) {
   const changeYear = a.q2date ? Number(String(a.q2date).slice(0, 4)) : null;
   const year = ldhToday().getFullYear();
   const recZero = rec !== null ? rec === 0 : t === 't0';
+  // Cases « dont œuvres » et « dont annexes » vides : les seuils de TVA se surveillent avec les ventes du Catalogue.
+  const cat = catalogueSummary();
+  const catOn = cat.nbVentes > 0;
   return {
     a, c, has, B, num, rec, regime, assiette, lowAssiette, t, startYear, changeYear, year, recZero,
-    recPrev: num('recettesPrev'), recOeuvres: num('recettesOeuvres') !== null ? num('recettesOeuvres') : rec,
-    recAnnexes: num('recettesAnnexes'), acc: num('accessoires'), frais: num('frais'), assiettePrev: num('assiettePrev'),
+    recPrev: num('recettesPrev'), recOeuvres: num('recettesOeuvres') !== null ? num('recettesOeuvres') : rec !== null ? rec : catOn ? cat.ventesOeuvres : null,
+    recAnnexes: num('recettesAnnexes') !== null ? num('recettesAnnexes') : catOn ? cat.ventesAutres : null, acc: num('accessoires'), frais: num('frais'), assiettePrev: num('assiettePrev'),
     zeros: num('zeros') || 0, lastDecl: num('derniereDecl'),
     filled: Object.keys(a).filter(k => !k.endsWith('date') && a[k] && (!Array.isArray(a[k]) || a[k].length)).length
   };
@@ -7777,6 +7824,43 @@ const LDH_HINTS = {
   q13: 'Il figure sur ton avis de situation INSEE.'
 };
 const LDH_GROUP_ICONS = () => ({ 'Ma situation': UserRound, 'Mon régime': Receipt, 'Mes revenus': EuroIcon, 'À côté du statut': HeartIcon });
+// Les ventes de l'année lues dans le Catalogue, face aux seuils de franchise de TVA.
+function LdhCatalogueTva({ c, setC, bar }) {
+  const s = catalogueSummary();
+  if (!s.nbVentes && !s.depenses) return null;
+  const B = (k) => ldhNum(bar.values[k].value);
+  const eur = (v) => Math.round(v).toLocaleString('fr-FR') + ' €';
+  const jauge = (label, v, seuil, tol) => {
+    const pc = Math.min(100, (v / tol) * 100), lim = (seuil / tol) * 100;
+    const color = v > tol ? 'var(--p-rose)' : v >= 0.8 * seuil ? 'var(--p-butter)' : 'var(--p-mint)';
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}><span>{label}</span><b>{eur(v)} sur {eur(seuil)}</b></div>
+        <div style={{ position: 'relative', height: 10, borderRadius: 99, background: 'var(--soft, rgba(0,0,0,.06))', overflow: 'hidden' }}>
+          <div style={{ width: pc + '%', height: '100%', borderRadius: 99, background: color }} />
+          <i style={{ position: 'absolute', left: lim + '%', top: 0, bottom: 0, width: 2, background: 'var(--text)', opacity: .35 }} />
+        </div>
+      </div>
+    );
+  };
+  const reprendre = () => {
+    setC('recettes', String(Math.round(s.ventes)));
+    setC('recettesOeuvres', String(Math.round(s.ventesOeuvres)));
+    setC('recettesAnnexes', String(Math.round(s.ventesAutres)));
+    if (s.depenses) setC('frais', String(Math.round(s.depenses)));
+  };
+  const vides = ['recettesOeuvres', 'recettesAnnexes'].every(k => c[k] === undefined || c[k] === '');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, background: 'var(--surface-solid, transparent)', border: '1px solid var(--edge)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><PriceTag className="w-4 h-4" /><b style={{ fontSize: 13.5 }}>D’après ton Catalogue, en {s.year}</b></div>
+      {jauge('Œuvres originales (toiles et autres pièces uniques)', s.ventesOeuvres, B('franchise_tva_oeuvres'), B('tolerance_tva_oeuvres'))}
+      {jauge('Autres ventes (prints, goodies)', s.ventesAutres, B('franchise_tva_annexes'), B('tolerance_tva_annexes'))}
+      <p className="ldh-note" style={{ margin: 0 }}>{s.nbVentes} vente{s.nbVentes > 1 ? 's' : ''} pour {eur(s.ventes)}, et {eur(s.depenses)} de dépenses. {vides ? 'Tant que les cases « dont » ci-dessous sont vides, les alertes de TVA utilisent ces chiffres.' : 'Les alertes de TVA utilisent les chiffres que tu as saisis ci-dessous.'} Les prints sont comptés à part : ce sont des reproductions, pas des œuvres originales.</p>
+      <button className="wd-btn wd-dark" style={{ alignSelf: 'flex-start' }} onClick={reprendre}>Reprendre ces chiffres ci-dessous</button>
+    </div>
+  );
+}
+
 function LdhSituation({ sit, setSit, ev, bar, bs }) {
   const a = sit.answers || {};
   const c = sit.chiffres || {};
@@ -7856,6 +7940,7 @@ function LdhSituation({ sit, setSit, ev, bar, bs }) {
           ))}
           <section className="wd-card">
             <h2 className="wd-h2" style={{ fontSize: 15 }}>Mes chiffres (facultatif)</h2>
+            <LdhCatalogueTva c={c} setC={setC} bar={bar} />
             <p className="ldh-note" style={{ margin: 0 }}>Sans chiffres, l’espace se sert de la tranche de la question 8. Avec eux, il peut aussi te prévenir des seuils (TVA, RAAP, revenus accessoires).</p>
             <label className="ldh-check"><input type="checkbox" checked={!!a.principal} onChange={(e) => setA('principal', e.target.checked)} /><span>J’ai déjà déclaré un revenu artistique principal (cette année ou les deux précédentes)</span></label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(230px,1fr))', gap: 10 }}>
@@ -8423,6 +8508,7 @@ function App() {
   const bookSettings = ldhSettingsOf(rawBookSettings);
   const inBook = space === 'livre';
   const inSceno = space === 'sceno';
+  const inCatalogue = space === 'catalogue';
   const thalieTheme = buildTheme(settings);
   // Le mode nuit est commun à tous les espaces : s'il est activé, l'espace Statut Artiste Auteur passe aussi en nuit.
   // Par défaut, l'espace suit l'apparence de Thalie ; une apparence propre reste possible dans Réglages.
@@ -8440,9 +8526,13 @@ function App() {
   };
   const openBook = (to) => { setLdhTab(typeof to === 'string' ? to : 'couverture'); setSpace('livre'); window.scrollTo(0, 0); };
   const leaveBook = () => { setSpace('thalie'); window.scrollTo(0, 0); };
-  const pickSpace = (id) => { if (id === 'sceno') { prepSceno(); setSpace('sceno'); return; } if (id === 'livre') { if (!inBook) openBook(); return; } leaveBook(); };
+  const pickSpace = (id) => { if (id === 'sceno' || id === 'catalogue') { prepSceno(); setSpace(id); return; } if (id === 'livre') { if (!inBook) openBook(); return; } leaveBook(); };
   useEffect(() => { scenoHook = () => { setSheet(null); setSpace('sceno'); window.scrollTo(0, 0); }; return () => { scenoHook = null; }; }, []);
-  useEffect(() => { if (inSceno) prepSceno(); }, [inSceno]);
+  useEffect(() => { catalogueHook = () => { setSheet(null); setSpace('catalogue'); window.scrollTo(0, 0); }; return () => { catalogueHook = null; }; }, []);
+  useEffect(() => { if (inSceno || inCatalogue) prepSceno(); }, [inSceno, inCatalogue]);
+  // En quittant le Catalogue, ses données partent aussi vers ton compte.
+  const wasCatalogue = React.useRef(inCatalogue);
+  useEffect(() => { if (wasCatalogue.current && !inCatalogue && Cloud.state.user) Cloud.sync(); wasCatalogue.current = inCatalogue; }, [inCatalogue]);
   const ldhGo = (id) => { setLdhTab(id); window.scrollTo(0, 0); };
 
   const [activeTab, setActiveTab] = useState(START_TABS.some(t => t[0] === settings.startTab) ? settings.startTab : 'dashboard');
@@ -8713,6 +8803,14 @@ function App() {
       setLayoutD(l => (Array.isArray(l) && !l.some(([id]) => id === 'sceno') ? [...l, ['sceno', 1]] : l));
     } catch (e) { /* facultatif */ }
   }, []);
+  // Nouvelle tuile « Catalogue » : ajoutée une seule fois, elle aussi.
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('thalie.catalogueTile')) return;
+      window.localStorage.setItem('thalie.catalogueTile', '1');
+      setLayoutD(l => (Array.isArray(l) && !l.some(([id]) => id === 'catalogue') ? [...l, ['catalogue', 1]] : l));
+    } catch (e) { /* facultatif */ }
+  }, []);
   // Photos prises dans l'atelier de scénographie : rangées dans l'atelier de Thalie.
   const mediaRef = React.useRef(mediaList);
   mediaRef.current = mediaList;
@@ -8724,7 +8822,7 @@ function App() {
     const items = box.filter(b => b && b.fileId && !known.has(b.fileId)).map(b => ({
       id: b.fileId, fileId: b.fileId, mime: b.mime || 'image/jpeg', type: 'image', url: '',
       title: b.title || 'Vue de salle', notes: b.notes || 'Photo prise dans l’atelier de scénographie 3D.',
-      tags: ['scénographie'], date: 'À l’instant', addedAt: b.addedAt || toIso(new Date()), status: 'draft',
+      tags: Array.isArray(b.tags) ? b.tags : ['scénographie'], date: 'À l’instant', addedAt: b.addedAt || toIso(new Date()), status: 'draft',
       manualPosts: { instagram: '', linkedin: '', gmail: '' }
     }));
     if (items.length === 0) return;
@@ -8734,7 +8832,8 @@ function App() {
       for (const it of items) { try { const blob = await loadFile(it.fileId); if (blob) urls[it.id] = URL.createObjectURL(blob); } catch (e) { /* fichier absent */ } }
       setMediaList(list => list.map(m => (urls[m.id] && !m.url ? { ...m, url: urls[m.id] } : m)));
     })();
-    notify(items.length === 1 ? 'Ta photo de scénographie est dans ton atelier.' : `${items.length} photos de scénographie ajoutées à ton atelier.`);
+    const fromCat = items.every(it => it.tags.includes('catalogue'));
+    notify(fromCat ? (items.length === 1 ? 'Ton œuvre du Catalogue est dans ton atelier.' : `${items.length} œuvres du Catalogue ajoutées à ton atelier.`) : items.length === 1 ? 'Ta photo de scénographie est dans ton atelier.' : `${items.length} photos de scénographie ajoutées à ton atelier.`);
   }, []);
   useEffect(() => { importSceno(); }, []);
   // Les photos envoyées depuis l'atelier 3D arrivent tout de suite dans l'atelier du Side Business.
@@ -8801,7 +8900,7 @@ function App() {
     ['contacts', 'Réseau', Mail], ['opencalls', 'Open calls', Landmark]
   ];
   const header = ({ nav, extra }) => (
-    <SpaceHeader space={space === 'livre' || space === 'sceno' ? space : 'thalie'} onMenu={() => setMenuOpen(true)} nav={nav} extra={extra}
+    <SpaceHeader space={space === 'livre' || space === 'sceno' || space === 'catalogue' ? space : 'thalie'} onMenu={() => setMenuOpen(true)} nav={nav} extra={extra}
       isDark={thalieTheme.dark} onToggleDark={toggleDark}
       onNotif={() => setSheet(sheet === 'notif' ? null : 'notif')} hasNotif={notifs.total > 0}
       onSettings={() => goBiz('profile')} settingsOn={space === 'thalie' && PROFILE_TABS.some(t => t[0] === tab)} backupDue={backup.due} images={images} profile={profile} />
@@ -8846,6 +8945,11 @@ function App() {
         {header({ nav: null })}
         <div className="sp-scene">
           <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="scenographie.html?dans=thalie" title="Scénographie 3D" allow="fullscreen" />
+        </div>
+      </>) : inCatalogue ? (<>
+        {header({ nav: null })}
+        <div className="sp-scene">
+          <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="catalogue.html?dans=thalie" title="Catalogue" />
         </div>
       </>) : inBook ? (
         <LivreHeures tab={ldhTab} go={ldhGo} header={header} bs={bookSettings} setBs={setBookSettings} thalieSettings={settings} bgImage={ldhBg} setBgImage={setLdhBg} notify={notify} onWin={addWin} />
@@ -8978,7 +9082,7 @@ function App() {
       <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} go={go} backup={backup} />
       </>)}
       <NotifPanel open={sheet === 'notif'} onClose={() => setSheet(null)} data={notifs} go={goBiz} mobile={mobile} />
-      <SpaceMenu open={menuOpen} onClose={() => setMenuOpen(false)} space={space === 'livre' || space === 'sceno' ? space : 'thalie'} onPick={pickSpace} profile={profile} images={images} />
+      <SpaceMenu open={menuOpen} onClose={() => setMenuOpen(false)} space={space === 'livre' || space === 'sceno' || space === 'catalogue' ? space : 'thalie'} onPick={pickSpace} profile={profile} images={images} />
       </div>
     </div>
     </UiContext.Provider>

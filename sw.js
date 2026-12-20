@@ -1,6 +1,6 @@
 // THALIE Studio : service worker (ouverture hors connexion)
-const CACHE = 'thalie-v11';
-const SHELL = ['./', './index.html', './scenographie.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png', './logo-thalie.png'];
+const CACHE = 'thalie-v12';
+const SHELL = ['./', './index.html', './scenographie.html', './catalogue.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png', './logo-thalie.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -16,8 +16,8 @@ self.addEventListener('fetch', (e) => {
   const sameOrigin = url.origin === self.location.origin;
   if (req.mode === 'navigate' || (sameOrigin && url.pathname.endsWith('.html'))) {
     // page : réseau d'abord (toujours la dernière version), cache en secours.
-    // Chaque page garde sa propre copie (Thalie et l'atelier de scénographie).
-    const page = sameOrigin && /scenographie\.html$/.test(url.pathname) ? './scenographie.html' : './index.html';
+    // Chaque page garde sa propre copie (Thalie, l'atelier de scénographie et le Catalogue).
+    const page = sameOrigin && /scenographie\.html$/.test(url.pathname) ? './scenographie.html' : sameOrigin && /catalogue\.html$/.test(url.pathname) ? './catalogue.html' : './index.html';
     e.respondWith(fetch(req).then((r) => { if (r && r.ok) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(page, cp)); } return r; })
       .catch(() => caches.match(page).then((m) => m || caches.match('./index.html')).then((m) => m || caches.match('./'))));
     return;

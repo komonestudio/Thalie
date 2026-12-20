@@ -1,0 +1,2812 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Catalogue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+/* Ouvert à l'intérieur de Thalie : l'en-tête de Thalie remplace celui du Catalogue */
+if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.documentElement.dataset.embed='1';
+/* Thème : celui de Thalie (jour ou nuit) quand le Catalogue est ouvert depuis Thalie */
+(function(){var d=document.documentElement;try{
+ var ctx=JSON.parse(localStorage.getItem('sceno.ctx')||'null'),inTh=!!ctx||d.dataset.embed==='1'||/catalogue\.html$/.test(location.pathname),pre=(ctx&&ctx.pre)||'';
+ if(!inTh)return;d.dataset.thalie='1';
+ var st=JSON.parse(localStorage.getItem(pre+'thalie.settings')||'null');
+ var c=(st&&st.colors&&/^#[0-9a-f]{6}$/i.test(st.colors.bg||''))?st.colors:{bg:'#FAF7F2',surface:'#FFFFFF',text:'#33302E',primary:'#2C2927',accent:'#EE6A4E'};
+ var h=function(x){x=x.replace('#','');return[0,2,4].map(function(i){return parseInt(x.substr(i,2),16)})},
+ mix=function(a,b,t){var A=h(a),B=h(b);return'#'+A.map(function(v,i){return Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')}).join('')},
+ lum=function(x){var v=h(x).map(function(u){u/=255;return u<=.03928?u/12.92:Math.pow((u+.055)/1.055,2.4)});return .2126*v[0]+.7152*v[1]+.0722*v[2]},
+ on=function(x){return lum(x)>.4?'#1d1b19':'#FFFFFF'},dark=lum(c.bg)<.35;
+ var V={'--bg':c.bg,'--surface':c.surface,'--surface-2':mix(c.surface,c.text,.04),'--surface-3':mix(c.surface,c.text,.08),
+  '--ink':c.text,'--ink-dim':mix(c.text,c.bg,.3),'--ink-faint':mix(c.text,c.bg,.45),
+  '--brass':c.primary,'--brass-hover':mix(c.primary,c.bg,.18),'--brass-ink':on(c.primary),
+  '--garnet':c.accent,'--garnet-hover':mix(c.accent,'#000000',.15),'--sage':dark?'#8FC9AE':'#3E8E6A',
+  '--hairline':mix(c.bg,c.text,.12),'--hairline-strong':mix(c.bg,c.text,.24),
+  '--font-display':"'DM Sans',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif",'--font-ui':"'DM Sans',-apple-system,'Segoe UI',Helvetica,Arial,sans-serif"};
+ for(var k in V)d.style.setProperty(k,V[k]);d.dataset.theme=dark?'dark':'light';
+}catch(e){}})();
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&display=swap">
+<style>
+  /* Dans Thalie : formes plus douces, comme les autres espaces */
+  :root[data-thalie] .brand h1{ font-weight:800; letter-spacing:-.3px; }
+  :root[data-thalie] .new-btn, :root[data-thalie] .settings-strip button, :root[data-thalie] .icon-btn{ border-radius:999px; }
+  :root[data-thalie] input, :root[data-thalie] select, :root[data-thalie] textarea{ border-radius:12px; }
+  :root[data-embed] header.top .brand{ display:none; }
+  :root[data-embed] .navs{ align-items:flex-start; flex-direction:row; flex-wrap:wrap; }
+  :root[data-embed] header.top{ padding-top:14px; justify-content:flex-start; }
+  :root[data-embed] body{ background:var(--bg); }
+</style>
+<style>
+  :root{
+    --bg:#1B1712;
+    --surface:#221D17;
+    --surface-2:#2A241C;
+    --surface-3:#332C22;
+    --ink:#EFE5D3;
+    --ink-dim:#B7A98F;
+    --ink-faint:#83775F;
+    --brass:#C7A046;
+    --brass-hover:#DEBC5E;
+    --brass-ink:#241B0E;
+    --garnet:#B5606C;
+    --garnet-hover:#C77680;
+    --sage:#8CA274;
+    --hairline:#3B3428;
+    --hairline-strong:#4C4330;
+    --font-display:'Fraunces', Georgia, 'Iowan Old Style', serif;
+    --font-ui:'Inter', -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top,0px);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  *,*::before,*::after{ box-sizing:inherit; }
+  html{ scroll-padding-top:env(safe-area-inset-top,0px); height:100%; }
+  body{
+    height:100%;
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font-ui);
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background:var(--brass); color:var(--brass-ink); }
+
+  .app{ display:flex; flex-direction:column; min-height:100%; }
+
+  header.top{
+    padding:22px clamp(16px,4vw,40px) 18px;
+    padding-top:calc(22px + env(safe-area-inset-top,0px));
+    border-bottom:1px solid var(--hairline);
+    display:flex; align-items:baseline; justify-content:space-between; gap:16px;
+    flex-wrap:wrap;
+  }
+  .brand{ display:flex; align-items:baseline; gap:12px; }
+  .brand .mark{ font-size:22px; }
+  .brand h1{ font-family:var(--font-display); font-weight:600; font-size:22px; margin:0; letter-spacing:0.2px; }
+  .brand .tagline{ color:var(--ink-faint); font-size:13px; }
+
+  .tabs{ display:flex; gap:4px; background:var(--surface); border:1px solid var(--hairline); border-radius:999px; padding:3px; flex-wrap:wrap; }
+  .tabs button{
+    border:none; background:transparent; color:var(--ink-dim);
+    font-family:var(--font-ui); font-size:13.5px; font-weight:600;
+    padding:8px 16px; border-radius:999px; cursor:pointer;
+    transition:background .15s ease, color .15s ease;
+  }
+  .tabs button.active{ background:var(--brass); color:var(--brass-ink); }
+  .tabs button:not(.active):hover{ color:var(--ink); }
+
+  .settings-strip{
+    padding:12px clamp(16px,4vw,40px);
+    border-bottom:1px solid var(--hairline);
+    display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+    color:var(--ink-dim); font-size:13.5px;
+    background:var(--surface);
+  }
+  .settings-strip strong{ color:var(--ink); font-weight:600; }
+  .settings-strip button{
+    margin-left:auto;
+    background:none; border:1px solid var(--hairline-strong); color:var(--ink-dim);
+    padding:6px 12px; border-radius:6px; font-size:12.5px; font-family:var(--font-ui);
+    cursor:pointer;
+  }
+  .settings-strip button:hover{ color:var(--ink); border-color:var(--brass); }
+
+  .settings-panel{
+    padding:16px clamp(16px,4vw,40px);
+    border-bottom:1px solid var(--hairline);
+    background:var(--surface-2);
+    display:flex; gap:28px; flex-wrap:wrap;
+  }
+  .settings-panel .field{ display:flex; flex-direction:column; gap:6px; }
+  .settings-panel label{ font-size:12.5px; color:var(--ink-faint); }
+  .settings-panel select{
+    background:var(--surface-2); border:1px solid var(--hairline-strong); color:var(--ink);
+    border-radius:6px; padding:9px 10px; font-family:var(--font-ui); font-size:14px;
+  }
+  .settings-panel select:focus{ outline:none; border-color:var(--brass); }
+
+  main.body{ flex:1; display:flex; min-height:0; }
+
+  .split-layout{ display:grid; grid-template-columns:260px 1fr; width:100%; }
+
+  .sidebar{
+    border-right:1px solid var(--hairline);
+    background:var(--surface);
+    padding:18px 14px;
+    display:flex; flex-direction:column; gap:14px;
+    min-height:0;
+  }
+  .sidebar-header{ display:flex; align-items:center; justify-content:space-between; }
+  .sidebar-header span{ font-size:12px; letter-spacing:.3px; color:var(--ink-faint); }
+  .new-btn{
+    background:var(--brass); color:var(--brass-ink); border:none;
+    font-family:var(--font-ui); font-weight:700; font-size:13px;
+    padding:9px 12px; border-radius:6px; cursor:pointer; width:100%;
+  }
+  .new-btn:hover{ background:var(--brass-hover); }
+  .model-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
+  .model-item{
+    position:relative; display:flex; align-items:center; gap:10px;
+    padding:10px 10px 10px 8px; border-radius:6px; cursor:pointer; border:1px solid transparent;
+  }
+  .model-item:hover{ background:var(--surface-2); }
+  .model-item.active{ background:var(--surface-3); border-color:var(--hairline-strong); }
+  .model-item .hole{ width:9px; height:9px; border-radius:50%; background:var(--bg); border:1px solid var(--hairline-strong); flex:none; }
+  .model-item.active .hole{ border-color:var(--brass); }
+  .model-item .info{ min-width:0; flex:1; }
+  .model-item .name{ font-size:14px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .model-item .price{ font-size:12px; color:var(--ink-faint); font-variant-numeric:tabular-nums; }
+  .empty-sidebar{ color:var(--ink-faint); font-size:13px; line-height:1.5; padding:8px 4px; }
+
+  .fiche{ padding:28px clamp(18px,4vw,44px) 60px; overflow-y:auto; min-width:0; }
+  .fiche-empty{ display:flex; flex-direction:column; align-items:flex-start; gap:14px; max-width:440px; margin-top:40px; }
+  .fiche-empty h2{ font-family:var(--font-display); font-weight:600; font-size:22px; margin:0; }
+  .fiche-empty p{ color:var(--ink-dim); line-height:1.6; margin:0; font-size:14.5px; }
+
+  .name-row{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:26px; flex-wrap:wrap; }
+  .name-input{
+    font-family:var(--font-display); font-weight:600; font-size:28px;
+    background:none; border:none; color:var(--ink); border-bottom:1px solid transparent;
+    padding:2px 0; min-width:180px; flex:1;
+  }
+  .name-input:focus{ outline:none; border-bottom:1px solid var(--brass); }
+  .name-input::placeholder{ color:var(--ink-faint); }
+  .fiche-actions{ display:flex; gap:8px; }
+  .icon-btn{
+    background:var(--surface-2); border:1px solid var(--hairline-strong); color:var(--ink-dim);
+    font-family:var(--font-ui); font-size:12.5px; padding:7px 12px; border-radius:6px; cursor:pointer;
+  }
+  .icon-btn:hover{ color:var(--ink); border-color:var(--brass); }
+  .icon-btn.danger:hover{ color:var(--garnet-hover); border-color:var(--garnet); }
+
+  section.block{ margin-bottom:30px; }
+  section.block h3{
+    font-family:var(--font-display); font-weight:600; font-size:16.5px;
+    margin:0 0 4px; color:var(--ink); padding-bottom:8px; border-bottom:1px solid var(--hairline);
+  }
+  section.block .block-note{ font-size:12.5px; color:var(--ink-faint); margin:0 0 12px; }
+
+  table.mat-table{ width:100%; border-collapse:collapse; font-size:14px; }
+  table.mat-table th{ text-align:left; font-weight:500; font-size:12px; color:var(--ink-faint); padding:8px 8px 8px 0; }
+  table.mat-table th.num, table.mat-table td.num{ text-align:right; font-variant-numeric:tabular-nums; }
+  table.mat-table td{ padding:6px 8px 6px 0; border-top:1px solid var(--hairline); vertical-align:middle; }
+  table.mat-table input, table.mat-table select{
+    width:100%; background:var(--surface-2); border:1px solid var(--hairline-strong);
+    color:var(--ink); border-radius:5px; padding:6px 8px; font-family:var(--font-ui); font-size:13.5px;
+  }
+  table.mat-table input:focus, table.mat-table select:focus{ outline:none; border-color:var(--brass); }
+  table.mat-table td.qty input, table.mat-table td.price input{ text-align:right; }
+  table.mat-table td.rm{ width:32px; text-align:center; }
+  .rm-btn{ background:none; border:none; color:var(--ink-faint); cursor:pointer; font-size:15px; line-height:1; padding:4px; }
+  .rm-btn:hover{ color:var(--garnet-hover); }
+  .add-row-btn{
+    margin-top:10px; background:none; border:1px dashed var(--hairline-strong); color:var(--ink-dim);
+    font-family:var(--font-ui); font-size:13px; padding:8px 12px; border-radius:6px; cursor:pointer; width:100%; text-align:left;
+  }
+  .add-row-btn:hover{ border-color:var(--brass); color:var(--ink); }
+  .add-row-btn:disabled{ opacity:.5; cursor:not-allowed; }
+  .subtotal-row td{ border-top:1px solid var(--hairline-strong); font-weight:600; padding-top:10px; }
+  .missing-perle{ color:var(--garnet-hover); font-style:italic; font-size:13px; }
+
+  .field-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:16px; }
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field label{ font-size:12.5px; color:var(--ink-faint); }
+  .field input[type=text], .field input[type=number]{
+    background:var(--surface-2); border:1px solid var(--hairline-strong); color:var(--ink);
+    border-radius:6px; padding:9px 10px; font-family:var(--font-ui); font-size:14px;
+  }
+  .field input:focus{ outline:none; border-color:var(--brass); }
+  .field .hint{ font-size:12px; color:var(--ink-faint); }
+  .field .computed{ font-size:13.5px; color:var(--ink-dim); font-variant-numeric:tabular-nums; }
+
+  .radio-group{ display:flex; flex-direction:column; gap:8px; }
+  .radio-option{ display:flex; align-items:center; gap:8px; font-size:14px; color:var(--ink); cursor:pointer; }
+  .radio-option input{ accent-color:var(--brass); width:15px; height:15px; }
+
+  .margin-row{ display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .margin-row input[type=range]{ flex:1; min-width:160px; accent-color:var(--brass); height:4px; }
+  .margin-value{ font-family:var(--font-display); font-weight:600; font-size:20px; color:var(--brass); min-width:64px; text-align:right; }
+
+  .tag-wrap{ display:flex; justify-content:flex-start; margin-top:8px; }
+  .tag{
+    position:relative; background:var(--surface-2); border:1px solid var(--hairline-strong);
+    border-radius:4px 14px 14px 4px; padding:22px 30px 22px 40px; min-width:280px;
+    box-shadow:0 18px 40px -22px rgba(0,0,0,.7);
+  }
+  .tag::before{
+    content:""; position:absolute; left:14px; top:50%; transform:translateY(-50%);
+    width:12px; height:12px; border-radius:50%; background:var(--bg); border:1px solid var(--hairline-strong);
+  }
+  .tag.small{ padding:16px 22px 16px 32px; min-width:auto; display:inline-block; }
+  .tag.small::before{ width:10px; height:10px; left:10px; }
+  .tag .label{ font-size:12px; color:var(--ink-faint); margin-bottom:4px; }
+  .tag .price{ font-family:var(--font-display); font-weight:700; font-size:34px; color:var(--brass); line-height:1.1; }
+  .tag.small .price{ font-size:24px; }
+  .tag .breakdown{ margin-top:12px; display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--ink-dim); }
+  .tag .breakdown .line{ display:flex; justify-content:space-between; gap:20px; }
+  .tag .breakdown .line span:last-child{ font-variant-numeric:tabular-nums; }
+  .tag .breakdown .margin-line span:last-child{ color:var(--sage); }
+  .tag .cost-detail{ margin-top:10px; padding-top:10px; border-top:1px solid var(--hairline); display:flex; flex-direction:column; gap:3px; font-size:12.5px; color:var(--ink-faint); }
+  .tag .cost-detail .line{ display:flex; justify-content:space-between; gap:20px; }
+  .tag .cost-detail .line span:last-child{ font-variant-numeric:tabular-nums; }
+  .tag .shipping-note{ margin-top:12px; padding-top:12px; border-top:1px solid var(--hairline); font-size:13px; color:var(--ink-dim); }
+  .tag .shipping-note .total{ color:var(--ink); font-weight:600; }
+
+  .overview{ flex:1; padding:28px clamp(18px,4vw,44px) 60px; overflow-y:auto; }
+  .overview h2{ font-family:var(--font-display); font-weight:600; font-size:22px; margin:0 0 4px; }
+  .overview .sub{ color:var(--ink-faint); font-size:14px; margin:0 0 22px; }
+  .overview-empty{ color:var(--ink-dim); font-size:14.5px; line-height:1.6; max-width:420px; }
+  table.overview-table{ width:100%; border-collapse:collapse; font-size:14px; }
+  table.overview-table th{
+    text-align:left; font-weight:600; font-size:12.5px; color:var(--ink-faint);
+    padding:0 14px 10px 0; border-bottom:1px solid var(--hairline-strong); white-space:nowrap;
+  }
+  table.overview-table th.num, table.overview-table td.num{ text-align:right; font-variant-numeric:tabular-nums; }
+  table.overview-table td{ padding:12px 14px 12px 0; border-bottom:1px solid var(--hairline); }
+  table.overview-table tr:hover td{ background:var(--surface-2); }
+  table.overview-table .model-name{ font-family:var(--font-display); font-weight:600; color:var(--ink); cursor:pointer; }
+  table.overview-table .price-cell{ color:var(--brass); font-weight:700; }
+
+  .wrap-scroll{ overflow-x:auto; }
+
+  @media (max-width:760px){
+    .split-layout{ grid-template-columns:1fr; }
+    .sidebar{ border-right:none; border-bottom:1px solid var(--hairline); flex-direction:row; align-items:center; padding:12px 14px; }
+    .sidebar-header{ display:none; }
+    .model-list{ flex-direction:row; overflow-x:auto; overflow-y:visible; padding-bottom:4px; }
+    .model-item{ flex:none; }
+    .new-btn{ width:auto; white-space:nowrap; padding:9px 14px; }
+    header.top{ padding:18px 16px 14px; }
+  }
+
+  .navs{ display:flex; flex-direction:column; gap:8px; align-items:flex-end; }
+  @media (max-width:760px){ .navs{ align-items:flex-start; } }
+  .subnav{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:10px clamp(16px,4vw,40px); border-bottom:1px solid var(--hairline); background:var(--surface-2); }
+  .subnav .chip{ border:1px solid var(--hairline-strong); background:transparent; color:var(--ink-dim); border-radius:999px; padding:6px 14px; font:600 13px var(--font-ui); cursor:pointer; }
+  .subnav .chip:hover{ color:var(--ink); }
+  .subnav .chip.active{ border-color:var(--brass); color:var(--brass); }
+  .subnav .spacer{ flex:1; }
+  .toolbar{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 20px; }
+  .toolbar select{ background:var(--surface-2); border:1px solid var(--hairline-strong); color:var(--ink); border-radius:6px; padding:8px 10px; font-family:var(--font-ui); font-size:14px; }
+  .card{ background:var(--surface); border:1px solid var(--hairline); border-radius:10px; padding:18px 20px; margin-bottom:18px; }
+  .card-head{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+  .card-head select{ background:var(--surface-2); border:1px solid var(--hairline-strong); color:var(--ink); border-radius:6px; padding:8px 10px; font-family:var(--font-ui); font-size:13.5px; }
+  .card-grid{ display:grid; grid-template-columns:1fr auto; gap:28px; align-items:start; }
+  .card h4{ font-family:var(--font-display); font-size:14.5px; margin:0 0 10px; color:var(--ink-dim); }
+  .mrow{ display:grid; grid-template-columns:1fr 110px 28px; gap:8px; margin-bottom:6px; align-items:center; }
+  .mrow input, .field select{ background:var(--surface-2); border:1px solid var(--hairline-strong); color:var(--ink); border-radius:5px; padding:7px 9px; font-family:var(--font-ui); font-size:13.5px; }
+  .mrow input:focus, .field select:focus{ outline:none; border-color:var(--brass); }
+  .stats{ display:flex; gap:18px; flex-wrap:wrap; margin-bottom:22px; align-items:flex-start; }
+  .stats .line{ display:flex; justify-content:space-between; gap:24px; }
+  details.month{ border-top:1px solid var(--hairline); padding:10px 0; }
+  details.month summary{ cursor:pointer; display:flex; justify-content:space-between; font-family:var(--font-display); font-weight:600; font-size:16px; }
+  details.month .num{ font-variant-numeric:tabular-nums; color:var(--brass); }
+  #dep-prev{ max-width:260px; max-height:300px; border-radius:6px; margin-top:12px; border:1px solid var(--hairline-strong); }
+  .th-pick{ position:fixed; inset:0; z-index:55; background:rgba(29,27,25,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .th-sheet{ background:var(--surface); color:var(--ink); border:1px solid var(--hairline); border-radius:24px; padding:18px; width:min(760px,100%); max-height:86vh; overflow:auto; }
+  .th-top{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+  .th-top h3{ margin:0; font-family:var(--font-display); font-size:18px; }
+  .th-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; }
+  .th-grid button{ display:flex; flex-direction:column; gap:6px; padding:6px; border:1px solid var(--hairline); border-radius:16px; background:var(--surface-2); color:var(--ink); cursor:pointer; font:inherit; font-size:12.5px; text-align:left; }
+  .th-grid button:hover{ border-color:var(--brass); }
+  .th-grid button:disabled{ opacity:.5; cursor:default; }
+  .th-grid img{ width:100%; aspect-ratio:1; object-fit:cover; border-radius:12px; background:var(--surface-3); }
+  @media (max-width:640px){ .th-pick{ align-items:flex-end; padding:0; } .th-sheet{ border-radius:24px 24px 0 0; } }
+
+  /* ---------- Photos, galerie, accueil ---------- */
+  .ph-box{ position:relative; width:96px; height:96px; flex:none; border-radius:18px; overflow:hidden; border:1.5px dashed var(--hairline-strong); background:var(--surface-2); color:var(--ink-faint); display:flex; align-items:center; justify-content:center; text-align:center; font-size:11.5px; line-height:1.3; cursor:pointer; padding:6px; }
+  .ph-box.has{ border-style:solid; padding:0; }
+  .ph-box img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .ph-box:hover{ border-color:var(--brass); }
+  .ph-box .ph-ico{ font-size:22px; display:block; margin-bottom:2px; }
+  .ph-box .ph-edit{ position:absolute; right:5px; bottom:5px; background:rgba(0,0,0,.55); color:#fff; border-radius:999px; font-size:10.5px; padding:2px 7px; opacity:0; transition:opacity .15s; }
+  .ph-box.has:hover .ph-edit{ opacity:1; }
+  .name-row .ph-box{ width:72px; height:72px; border-radius:16px; }
+  .name-row{ align-items:center; gap:14px; }
+  .thumb{ width:34px; height:34px; border-radius:10px; flex:none; object-fit:cover; background:var(--surface-3); display:inline-flex; align-items:center; justify-content:center; font-size:15px; overflow:hidden; }
+  .thumb img{ width:100%; height:100%; object-fit:cover; }
+  .model-item .thumb{ width:38px; height:38px; }
+  .g-tools{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:4px 0 18px; }
+  .g-search{ flex:1; min-width:180px; max-width:320px; background:var(--surface); border:1px solid var(--hairline-strong); color:var(--ink); border-radius:999px; padding:9px 14px; font:14px var(--font-ui); }
+  .chips{ display:flex; gap:6px; flex-wrap:wrap; }
+  .chips button{ border:1px solid var(--hairline-strong); background:var(--surface); color:var(--ink-dim); border-radius:999px; padding:7px 13px; font:600 12.5px var(--font-ui); cursor:pointer; }
+  .chips button.on{ background:var(--brass); border-color:var(--brass); color:var(--brass-ink); }
+  .gallery{ display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:16px; }
+  .g-card{ position:relative; background:var(--surface); border:1px solid var(--hairline); border-radius:20px; overflow:hidden; cursor:pointer; display:flex; flex-direction:column; transition:transform .15s ease, box-shadow .15s ease; text-align:left; padding:0; font:inherit; color:inherit; }
+  .g-card:hover{ transform:translateY(-3px); box-shadow:0 14px 30px -18px rgba(0,0,0,.45); }
+  .g-card .g-img{ aspect-ratio:1; background:var(--surface-2); display:flex; align-items:center; justify-content:center; color:var(--ink-faint); font-size:12.5px; flex-direction:column; gap:4px; }
+  .g-card .g-img img{ width:100%; height:100%; object-fit:cover; }
+  .g-card .g-img .ph-ico{ font-size:28px; }
+  .g-card .g-body{ padding:11px 13px 13px; display:flex; flex-direction:column; gap:3px; }
+  .g-card .g-name{ font-weight:700; font-size:14.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .g-card .g-meta{ font-size:12px; color:var(--ink-faint); }
+  .g-card .g-price{ font-weight:800; font-size:16px; margin-top:2px; }
+  .g-badge{ position:absolute; top:10px; left:10px; border-radius:999px; padding:4px 10px; font:700 11px var(--font-ui); background:var(--sage); color:#fff; }
+  .g-badge.sold{ background:var(--garnet); }
+  .g-quick{ position:absolute; top:8px; right:8px; border:none; border-radius:999px; padding:6px 11px; font:700 12px var(--font-ui); background:var(--surface); color:var(--ink); box-shadow:0 4px 14px -6px rgba(0,0,0,.4); cursor:pointer; opacity:0; transition:opacity .15s; }
+  .g-card:hover .g-quick{ opacity:1; }
+  @media (hover:none){ .g-quick{ opacity:1; } }
+  .g-new{ border:1.5px dashed var(--hairline-strong); background:transparent; align-items:center; justify-content:center; min-height:220px; color:var(--ink-dim); font-weight:700; gap:6px; }
+  .g-new .ph-ico{ font-size:30px; }
+  .back-btn{ border:none; background:none; color:var(--ink-dim); font:600 13.5px var(--font-ui); cursor:pointer; padding:6px 0; margin-bottom:10px; }
+  .back-btn:hover{ color:var(--ink); }
+  .k-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; margin:16px 0 22px; }
+  .k-tile{ background:var(--surface); border:1px solid var(--hairline); border-radius:20px; padding:14px 16px; }
+  .k-tile .k-l{ font-size:12px; color:var(--ink-faint); }
+  .k-tile .k-v{ font-size:24px; font-weight:800; margin-top:4px; letter-spacing:-.4px; }
+  .k-tile .k-s{ font-size:11.5px; color:var(--ink-faint); margin-top:2px; }
+  .q-grid{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:26px; }
+  .q-btn{ display:flex; align-items:center; gap:10px; border:1px solid var(--hairline); background:var(--surface); color:var(--ink); border-radius:18px; padding:12px 16px; font:700 13.5px var(--font-ui); cursor:pointer; }
+  .q-btn:hover{ border-color:var(--brass); transform:translateY(-1px); }
+  .q-btn .q-i{ width:34px; height:34px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:17px; }
+  .a-list{ display:flex; flex-direction:column; gap:8px; margin-bottom:26px; }
+  .a-row{ display:flex; align-items:center; gap:12px; background:var(--surface); border:1px solid var(--hairline); border-radius:16px; padding:9px 12px; }
+  .a-row .a-t{ flex:1; font-size:13.5px; }
+  .a-row .a-t small{ color:var(--ink-faint); display:block; }
+  .step{ display:inline-flex; align-items:center; border:1px solid var(--hairline-strong); border-radius:999px; overflow:hidden; }
+  .step button{ border:none; background:var(--surface-2); color:var(--ink); width:30px; height:30px; font:700 16px var(--font-ui); cursor:pointer; }
+  .step button:hover{ background:var(--surface-3); }
+  .step b{ min-width:38px; text-align:center; font-size:14px; }
+  .toast{ position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(20px); background:var(--brass); color:var(--brass-ink); padding:12px 20px; border-radius:999px; font:700 14px var(--font-ui); box-shadow:0 14px 34px -14px rgba(0,0,0,.6); opacity:0; transition:all .25s ease; z-index:80; pointer-events:none; }
+  .toast.on{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .confetti{ position:fixed; top:-12px; width:9px; height:14px; border-radius:3px; z-index:79; pointer-events:none; animation:fall 1.6s ease-in forwards; }
+  @keyframes fall{ to{ transform:translateY(105vh) rotate(540deg); opacity:.2; } }
+  @media (max-width:760px){
+    .navs{ width:100%; min-width:0; }
+    .tabs{ flex-wrap:nowrap; overflow-x:auto; max-width:100%; scrollbar-width:none; }
+    .tabs::-webkit-scrollbar{ display:none; }
+    .tabs button{ white-space:nowrap; flex:none; }
+    .k-grid{ grid-template-columns:repeat(2,1fr); gap:8px; }
+    .k-tile{ padding:11px 12px; border-radius:16px; } .k-tile .k-v{ font-size:19px; }
+    .q-btn{ flex:1 1 calc(50% - 10px); padding:10px 12px; font-size:12.5px; }
+    .name-row .name-input{ font-size:20px; min-width:0; }
+    .name-row{ flex-wrap:wrap; }
+    table.overview-table .model-name{ white-space:nowrap; }
+  }
+  @media (max-width:760px){ .gallery{ grid-template-columns:repeat(2,1fr); gap:10px; } .g-card .g-body{ padding:9px 10px 11px; } .g-quick{ padding:5px 9px; } }
+
+  /* ---------- Menu : deux familles, des icônes, un seul repère actif ---------- */
+  header.top{ align-items:flex-end; }
+  .nav-bar{ display:flex; gap:18px; align-items:flex-end; flex-wrap:wrap; }
+  .nav-group{ display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .nav-cap{ font:700 10.5px var(--font-ui); letter-spacing:.09em; text-transform:uppercase; color:var(--ink-faint); padding-left:14px; }
+  .nav-items{ display:flex; gap:2px; padding:4px; background:var(--surface); border:1px solid var(--hairline); border-radius:999px; }
+  .nav-it{ display:inline-flex; align-items:center; gap:7px; border:none; background:transparent; color:var(--ink-dim); font:600 13.5px var(--font-ui); padding:8px 14px 8px 12px; border-radius:999px; cursor:pointer; white-space:nowrap; transition:background .15s ease, color .15s ease; }
+  .nav-it svg{ width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .nav-it:hover{ color:var(--ink); background:var(--surface-2); }
+  .nav-it.on{ background:var(--brass); color:var(--brass-ink); }
+  .nav-it.add{ padding:8px 10px; color:var(--ink-faint); }
+  main.body.stack{ flex-wrap:wrap; align-content:flex-start; }
+  #view-overview, #view-ratios{ flex:1 1 100%; }
+  #view-overview + #view-ratios, #view-ratios{ padding-top:8px; }
+  .subnav{ gap:12px; }
+  .subnav .sub-cap{ font:700 10.5px var(--font-ui); letter-spacing:.09em; text-transform:uppercase; color:var(--ink-faint); }
+  .subnav .chip{ display:inline-flex; align-items:center; gap:6px; }
+  .subnav .chip.active{ background:var(--surface); border-color:var(--brass); color:var(--ink); box-shadow:inset 0 0 0 1px var(--brass); }
+  .subnav .nav-items{ background:var(--surface); }
+  @media (max-width:760px){
+    header.top{ padding-left:10px; padding-right:10px; }
+    .nav-bar{ position:relative; flex-wrap:nowrap; overflow-x:auto; gap:10px; width:100%; padding-bottom:2px; scrollbar-width:none; }
+    .nav-bar::-webkit-scrollbar{ display:none; }
+    .nav-group{ flex:none; }
+    .nav-cap{ padding-left:10px; }
+    .nav-items{ border-radius:20px; }
+    .nav-it{ flex-direction:column; gap:3px; font-size:11px; padding:7px 9px; border-radius:16px; min-width:58px; }
+    .nav-it svg{ width:19px; height:19px; }
+    .nav-it.add{ min-width:0; justify-content:center; }
+    .subnav{ flex-wrap:wrap; }
+    .subnav .spacer{ display:none; }
+  }
+  .lightbox{ position:fixed; inset:0; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; cursor:zoom-out; }
+  .lightbox img{ max-width:100%; max-height:100%; border-radius:6px; }
+  @media (max-width:760px){ .card-grid{ grid-template-columns:1fr; } }
+.chips{ display:flex; gap:8px; flex-wrap:wrap; margin:0 0 16px; }
+  .chips .chip{ border:1px solid var(--hairline-strong); background:transparent; color:var(--ink-dim); border-radius:999px; padding:6px 14px; font:600 13px var(--font-ui); cursor:pointer; }
+  .chips .chip:hover{ color:var(--ink); }
+  .chips .chip.active{ border-color:var(--brass); color:var(--brass); }
+  .nrow{ display:grid; grid-template-columns:24px minmax(120px,1fr) minmax(140px,1.2fr); gap:10px; align-items:center; padding:7px 0; border-top:1px solid var(--hairline); font-size:14px; }
+  .nrow input[type=checkbox]{ accent-color:var(--brass); width:16px; height:16px; }
+  .nrow input[type=text], .nrow select{ background:var(--surface-2); border:1px solid var(--hairline-strong); color:var(--ink); border-radius:5px; padding:7px 9px; font-family:var(--font-ui); font-size:13.5px; }
+  .nrow input:focus, .nrow select:focus{ outline:none; border-color:var(--brass); }
+.o-meta{ display:flex; gap:18px; align-items:flex-start; margin-bottom:18px; flex-wrap:wrap; }
+  .o-meta-r{ flex:1; min-width:240px; display:flex; flex-direction:column; gap:12px; }
+  .oimg{ width:170px; height:170px; border:1px dashed var(--hairline-strong); border-radius:8px; background:var(--surface-2); display:flex; align-items:center; justify-content:center; overflow:hidden; flex:none; }
+  .oimg img{ width:100%; height:100%; object-fit:cover; }
+  .field textarea, .field input[type=month]{ background:var(--surface-2); border:1px solid var(--hairline-strong); color:var(--ink); border-radius:6px; padding:9px 10px; font-family:var(--font-ui); font-size:14px; resize:vertical; }
+  .field textarea:focus, .field input[type=month]:focus{ outline:none; border-color:var(--brass); }
+.sold-badge{ border:1px solid var(--brass); color:var(--brass); border-radius:999px; padding:4px 12px; font:600 12px var(--font-ui); letter-spacing:.04em; text-transform:uppercase; }
+  .sale{ border-top:1px solid var(--hairline); margin-top:20px; padding-top:16px; }
+.cert-overlay{ position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:60; overflow:auto; display:flex; gap:20px; align-items:flex-start; padding:20px; }
+  .cert-panel{ background:var(--surface); border:1px solid var(--hairline-strong); border-radius:10px; padding:18px 20px; width:320px; flex:none; display:flex; flex-direction:column; gap:12px; position:sticky; top:0; }
+  .cert-panel h3{ margin:0; font-family:var(--font-display); }
+  .cert-print{ flex:none; overflow-x:auto; max-width:100%; }
+  .cert{ box-sizing:border-box; width:210mm; min-height:297mm; padding:12mm; background:#fff; color:#222; font-family:Georgia,'Times New Roman',serif; }
+  .cert-in{ border:3px double #8a6d3b; min-height:271mm; padding:14mm; display:flex; flex-direction:column; align-items:center; text-align:center; gap:12px; box-sizing:border-box; }
+  .cert-ttl{ font-size:30px; letter-spacing:.08em; text-transform:uppercase; }
+  .cert-art{ font-style:italic; font-size:18px; }
+  .cert-img img{ max-width:100%; max-height:105mm; border:1px solid #ccc; }
+  .cert-body{ font-size:16px; line-height:1.6; max-width:150mm; margin:0; }
+  .cert-tab{ border-collapse:collapse; font-size:14px; }
+  .cert-tab th{ text-align:right; padding:3px 10px; color:#666; font-weight:600; }
+  .cert-tab td{ text-align:left; padding:3px 10px; }
+  .cert-sign{ margin-top:auto; width:100%; display:flex; flex-direction:column; align-items:flex-end; gap:6px; font-size:14px; }
+  .cert-sig img{ max-height:22mm; }
+  .cert-line{ border-top:1px solid #444; padding-top:4px; min-width:60mm; }
+  .cert-foot{ width:100%; display:flex; justify-content:space-between; gap:12px; font-size:11px; color:#666; border-top:1px solid #ddd; padding-top:6px; margin-top:12px; }
+  @media (max-width:900px){ .cert-overlay{ flex-direction:column; } .cert-panel{ width:auto; position:static; } }
+  @media print{
+    body > *:not(.cert-overlay){ display:none !important; }
+    .cert-overlay{ position:static !important; background:#fff !important; padding:0 !important; overflow:visible !important; display:block !important; }
+    .cert-panel{ display:none !important; }
+    .cert-print{ overflow:visible !important; }
+    @page{ size:A4 portrait; margin:0; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <span class="mark">🏷️</span>
+      <div>
+        <h1>Catalogue</h1>
+        <div class="tagline">Prix de vente, œuvres &amp; dépenses de votre atelier</div>
+      </div>
+    </div>
+    <nav class="nav-bar" aria-label="Menu du Catalogue">
+      <div class="nav-group"><div class="nav-cap">&nbsp;</div><div class="nav-items" id="nav-home"></div></div>
+      <div class="nav-group"><div class="nav-cap">Mes produits</div><div class="nav-items" id="nav-cats"></div></div>
+      <div class="nav-group"><div class="nav-cap">Mon activité</div><div class="nav-items" id="nav-tools"></div></div>
+    </nav>
+  </header>
+
+  <div class="subnav" id="goodies-nav" style="display:none;"></div>
+
+  <main class="body">
+    <div class="split-layout" id="view-catalogue" style="display:none;">
+      <aside class="sidebar">
+        <div class="sidebar-header"><span>Mes perles</span></div>
+        <button class="new-btn" id="btn-new-perle">+ Nouvelle perle</button>
+        <ul class="model-list" id="perle-list"></ul>
+      </aside>
+      <div class="fiche" id="perle-content"></div>
+    </div>
+
+    <div class="split-layout" id="view-fiche">
+      <aside class="sidebar">
+        <div class="sidebar-header"><span id="side-title">Modèles</span></div>
+        <button class="new-btn" id="btn-new-model">+ Nouveau modèle</button>
+        <ul class="model-list" id="model-list"></ul>
+      </aside>
+      <div class="fiche" id="fiche-content"></div>
+    </div>
+
+    <div class="overview" id="view-accueil" style="display:none;"></div>
+    <div class="overview" id="view-overview" style="display:none;"></div>
+    <div class="overview" id="view-stock" style="display:none;"></div>
+    <div class="overview" id="view-ratios" style="display:none;"></div>
+    <div class="overview" id="view-oeuvres" style="display:none;"></div>
+    <div class="overview" id="view-depenses" style="display:none;"></div>
+    <div class="overview" id="view-reglages" style="display:none;"></div>
+    <div class="overview" id="view-ventes" style="display:none;"></div>
+  </main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* Dans Thalie, les données du Catalogue sont rangées avec celles de Thalie (« thalie.catalogue ») :
+     elles suivent ainsi la sauvegarde .zip et la synchronisation du compte. */
+  var TH = (function(){ var c = null; try{ c = JSON.parse(localStorage.getItem('sceno.ctx') || 'null'); }catch(e){}
+    var on = !!c || document.documentElement.dataset.thalie === '1';
+    return { on:on, pre:(c && c.pre) || '', db:(c && c.filesDb) || 'thalie-files' }; })();
+  var STANDALONE_KEY = "atelier-pendentifs-v5";
+  var STORAGE_KEY = TH.on ? TH.pre + 'thalie.catalogue' : STANDALONE_KEY;
+  var OLD_STORAGE_KEY_V4 = "atelier-pendentifs-v4";
+  var OLD_STORAGE_KEY_V3 = "atelier-pendentifs-v3";
+
+  var TEMPS_FIELDS = ['tempsModelageMin','tempsPoncageMin','tempsPrePeintureMin','tempsPeintureMin','tempsVernisMin'];
+
+  function genId(){
+    return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,8);
+  }
+
+  function defaultState(){
+    return {
+      settings: { tauxHoraire: 33, margeDefaut: 50, prixArgileKg: 9.10, harmoMode: 'demi' },
+      perles: [],
+      modeles: [],
+      selectedId: null,
+      selectedPerleId: null
+    };
+  }
+
+  function blankPerleTimes(){
+    var o = {};
+    TEMPS_FIELDS.forEach(function(f){ o[f] = 0; });
+    return o;
+  }
+
+  function defaultPerleSet(){
+    var list = [];
+    for(var i = 1; i <= 7; i++){
+      var p = {
+        id: genId(),
+        nom: 'Perle ' + i,
+        poidsG: 0,
+        consommables: [ { id: genId(), nom:'vernis', prixPot:0, piecesParPot:1 } ]
+      };
+      Object.assign(p, blankPerleTimes());
+      list.push(p);
+    }
+    return list;
+  }
+
+  function migrateFromV4(){
+    try{
+      var raw = localStorage.getItem(OLD_STORAGE_KEY_V4);
+      if(!raw) return null;
+      var old = JSON.parse(raw);
+      if(!old || typeof old !== 'object') return null;
+      var migrated = JSON.parse(JSON.stringify(old));
+      migrated.perles = Array.isArray(migrated.perles) ? migrated.perles : [];
+      migrated.modeles = Array.isArray(migrated.modeles) ? migrated.modeles : [];
+      migrated.perles.forEach(function(p){
+        var times = blankPerleTimes();
+        times.tempsModelageMin = parseFloat(p.tempsFabricationMin) || 0;
+        Object.assign(p, times);
+        delete p.tempsFabricationMin;
+      });
+      return migrated;
+    }catch(e){
+      console.error('Migration depuis la version précédente impossible.', e);
+      return null;
+    }
+  }
+
+  function migrateFromV3(){
+    try{
+      var raw = localStorage.getItem(OLD_STORAGE_KEY_V3);
+      if(!raw) return null;
+      var old = JSON.parse(raw);
+      if(!old || typeof old !== 'object') return null;
+      var migrated = JSON.parse(JSON.stringify(old));
+      migrated.perles = Array.isArray(migrated.perles) ? migrated.perles : [];
+      migrated.modeles = Array.isArray(migrated.modeles) ? migrated.modeles : [];
+      migrated.perles.forEach(function(p){
+        var times = blankPerleTimes();
+        times.tempsModelageMin = (parseFloat(p.tempsFabricationH) || 0) * 60;
+        Object.assign(p, times);
+        delete p.tempsFabricationH;
+      });
+      migrated.modeles.forEach(function(m){
+        m.tempsAssemblageMin = (parseFloat(m.tempsAssemblageH) || 0) * 60;
+        delete m.tempsAssemblageH;
+      });
+      return migrated;
+    }catch(e){
+      console.error('Migration depuis la version v3 impossible.', e);
+      return null;
+    }
+  }
+
+  function loadState(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      /* première ouverture dans Thalie : on reprend le Catalogue déjà utilisé seul dans ce navigateur */
+      if(!raw && TH.on) raw = localStorage.getItem(STANDALONE_KEY);
+      if(raw){
+        var parsed = JSON.parse(raw);
+        if(parsed && typeof parsed === 'object'){
+          parsed.settings = parsed.settings || { tauxHoraire:33, margeDefaut:50, prixArgileKg:9.10, harmoMode:'demi' };
+          if(typeof parsed.settings.prixArgileKg === 'undefined') parsed.settings.prixArgileKg = 9.10;
+          if(typeof parsed.settings.harmoMode === 'undefined') parsed.settings.harmoMode = 'demi';
+          parsed.perles = Array.isArray(parsed.perles) ? parsed.perles : [];
+          parsed.modeles = Array.isArray(parsed.modeles) ? parsed.modeles : [];
+          parsed.perles.forEach(function(p){
+            TEMPS_FIELDS.forEach(function(f){ if(typeof p[f] === 'undefined') p[f] = 0; });
+          });
+          parsed.modeles.forEach(function(m){
+            if(typeof m.stockQte === 'undefined') m.stockQte = 0;
+            if(typeof m.harmoniser === 'undefined') m.harmoniser = false;
+          });
+          return parsed;
+        }
+      }
+      var migrated = migrateFromV4() || migrateFromV3();
+      if(migrated) return migrated;
+      var fresh = defaultState();
+      fresh.perles = defaultPerleSet();
+      return fresh;
+    }catch(e){
+      console.error('Lecture des données impossible, on repart de zéro.', e);
+      var fallback = defaultState();
+      fallback.perles = defaultPerleSet();
+      return fallback;
+    }
+  }
+
+  function saveState(){
+    try{
+      var json = JSON.stringify(state);
+      if(localStorage.getItem(STORAGE_KEY) === json) return;
+      localStorage.setItem(STORAGE_KEY, json);
+      if(TH.on) localStorage.setItem(TH.pre + 'thalie.mt.catalogue', String(Date.now()));
+    }
+    catch(e){ console.error('Sauvegarde impossible.', e); }
+  }
+
+  var state = loadState();
+
+  function fmtEUR(n){
+    if(!isFinite(n)) n = 0;
+    return n.toLocaleString('fr-FR', { style:'currency', currency:'EUR', minimumFractionDigits:2, maximumFractionDigits:2 });
+  }
+
+  function escapeAttr(s){
+    return (s || '').toString().replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  }
+
+  /* ---------------- catalogue de perles ---------------- */
+
+  function newPerle(){
+    var p = {
+      id: genId(),
+      nom: '',
+      poidsG: 0,
+      consommables: [ { id: genId(), nom:'vernis', prixPot:0, piecesParPot:1 } ]
+    };
+    Object.assign(p, blankPerleTimes());
+    return p;
+  }
+
+  function perleTempsTotalMin(p){
+    return TEMPS_FIELDS.reduce(function(sum, f){ return sum + (parseFloat(p[f]) || 0); }, 0);
+  }
+
+  function computePerle(p, settings){
+    var prixArgileG = (parseFloat(settings.prixArgileKg) || 0) / 1000;
+    var poids = parseFloat(p.poidsG) || 0;
+    var coutArgile = poids * prixArgileG;
+    var tempsMin = perleTempsTotalMin(p);
+    var coutMainOeuvre = (tempsMin / 60) * (parseFloat(settings.tauxHoraire) || 0);
+    var coutConsommables = (p.consommables || []).reduce(function(sum, c){
+      var pieces = parseFloat(c.piecesParPot) || 0;
+      var prix = parseFloat(c.prixPot) || 0;
+      return sum + (pieces > 0 ? prix / pieces : 0);
+    }, 0);
+    var coutUnitaire = coutArgile + coutMainOeuvre + coutConsommables;
+    return { coutArgile:coutArgile, coutMainOeuvre:coutMainOeuvre, coutConsommables:coutConsommables, coutUnitaire:coutUnitaire, tempsMin:tempsMin };
+  }
+
+  function perlesById(){
+    var map = {};
+    state.perles.forEach(function(p){ map[p.id] = p; });
+    return map;
+  }
+
+  /* ---------------- pendentifs ---------------- */
+
+  function newModel(){
+    return {
+      id: genId(),
+      nom: '',
+      cat: state.goodiesCatId,
+      composition: [],
+      fournitures: [ { id: genId(), nom:'fermoir', qte:1, prixUnitaire:0 } ],
+      coutFil: 0,
+      tempsAssemblageMin: 0,
+      coutEmballage: 0,
+      livraisonMode: 'incluse',
+      montantLivraison: 0,
+      margeCible: state.settings.margeDefaut,
+      harmoniser: false,
+      stockQte: 0
+    };
+  }
+
+  function round2(n){
+    return Math.round((n + 1e-9) * 100) / 100;
+  }
+
+  function harmonizePrice(p, mode){
+    if(!isFinite(p) || p <= 0) return 0;
+    var step = mode === 'euro' ? 1 : 0.5;
+    return round2(Math.ceil((p - 1e-9) / step) * step);
+  }
+
+  function computeModel(m, settings){
+    var map = perlesById();
+    var coutPerles = (m.composition || []).reduce(function(sum, c){
+      var perle = map[c.perleId];
+      var qte = parseFloat(c.qte) || 0;
+      if(!perle) return sum;
+      return sum + qte * computePerle(perle, settings).coutUnitaire;
+    }, 0);
+
+    var coutFournitures = (m.fournitures || []).reduce(function(sum, f){
+      var qte = parseFloat(f.qte) || 0;
+      var pu = parseFloat(f.prixUnitaire) || 0;
+      return sum + qte * pu;
+    }, 0);
+
+    var coutFil = parseFloat(m.coutFil) || 0;
+    var tempsAssemblageMin = parseFloat(m.tempsAssemblageMin) || 0;
+    var coutAssemblage = (tempsAssemblageMin / 60) * (parseFloat(settings.tauxHoraire) || 0);
+
+    var coutEmballage = parseFloat(m.coutEmballage) || 0;
+    var montantLivraison = parseFloat(m.montantLivraison) || 0;
+    var livraisonIncluse = m.livraisonMode !== 'plus';
+
+    var RGm = 'g:' + (m.cat || '');
+    if(!on(RGm,'perles')) coutPerles = 0;
+    if(!on(RGm,'fournitures')) coutFournitures = 0;
+    if(!on(RGm,'filassemblage')){ coutFil = 0; coutAssemblage = 0; }
+    if(!on(RGm,'emballage')){ coutEmballage = 0; montantLivraison = 0; }
+    var baseCout = coutPerles + coutFournitures + coutFil + coutAssemblage + coutEmballage + (livraisonIncluse ? montantLivraison : 0);
+    var coutRevient = baseCout + extrasCost(m.extras, reglesFor(RGm).custom, baseCout);
+
+    var marge = parseFloat(m.margeCible);
+    if(!isFinite(marge)) marge = 0;
+    marge = Math.min(Math.max(marge, 0), 95);
+    var prixBrut = marge < 100 ? coutRevient / (1 - marge/100) : coutRevient;
+    var prixHarmonise = harmonizePrice(prixBrut, settings.harmoMode);
+    var harmoniser = !!m.harmoniser;
+    var prixAffiche = harmoniser ? prixHarmonise : prixBrut;
+    var margeEuros = prixAffiche - coutRevient;
+    var coefficient = coutRevient > 0 ? prixAffiche / coutRevient : 0;
+    var totalClientSiPlus = livraisonIncluse ? null : (prixAffiche + montantLivraison);
+
+    return {
+      coutPerles: coutPerles,
+      coutFournitures: coutFournitures,
+      coutFil: coutFil,
+      coutAssemblage: coutAssemblage,
+      coutEmballage: coutEmballage,
+      livraisonIncluse: livraisonIncluse,
+      montantLivraison: montantLivraison,
+      coutRevient: coutRevient,
+      prixBrut: prixBrut,
+      prixHarmonise: prixHarmonise,
+      harmoniser: harmoniser,
+      prixVente: prixAffiche,
+      margeEuros: margeEuros,
+      coefficient: coefficient,
+      totalClientSiPlus: totalClientSiPlus
+    };
+  }
+
+  /* ---------------- DOM refs ---------------- */
+  var elViewCatalogue = document.getElementById('view-catalogue');
+  var elViewFiche = document.getElementById('view-fiche');
+  var elViewOverview = document.getElementById('view-overview');
+  var elViewStock = document.getElementById('view-stock');
+  var elViewRatios = document.getElementById('view-ratios');
+  var elPerleList = document.getElementById('perle-list');
+  var elPerleContent = document.getElementById('perle-content');
+  var elBtnNewPerle = document.getElementById('btn-new-perle');
+  var elModelList = document.getElementById('model-list');
+  var elFicheContent = document.getElementById('fiche-content');
+  var elBtnNewModel = document.getElementById('btn-new-model');
+
+  var currentTab = 'accueil';
+
+  function renderStrip(){}
+
+  /* ---- generic row builder ---- */
+  function buildRow(cols, onChange, onRemove){
+    var tr = document.createElement('tr');
+    var html = '';
+    cols.forEach(function(c){
+      if(c.type === 'text'){
+        html += '<td><input type="text" data-field="' + c.field + '" placeholder="' + (c.placeholder||'') + '" value="' + escapeAttr(c.value) + '"></td>';
+      } else if(c.type === 'number'){
+        html += '<td class="' + (c.cls||'') + '"><input type="number" data-field="' + c.field + '" min="0" step="' + (c.step||'0.01') + '" value="' + c.value + '"></td>';
+      } else if(c.type === 'select'){
+        var opts = c.options.map(function(o){ return '<option value="' + escapeAttr(o.value) + '"' + (o.value === c.value ? ' selected' : '') + '>' + escapeAttr(o.label) + '</option>'; }).join('');
+        html += '<td><select data-field="' + c.field + '">' + opts + '</select></td>';
+      } else if(c.type === 'computed'){
+        html += '<td class="num computed-cell">' + c.value + '</td>';
+      } else if(c.type === 'static'){
+        html += '<td class="' + (c.cls||'') + '">' + c.value + '</td>';
+      }
+    });
+    html += '<td class="rm"><button class="rm-btn" title="Supprimer">×</button></td>';
+    tr.innerHTML = html;
+    tr.querySelectorAll('input,select').forEach(function(input){
+      var evt = input.tagName === 'SELECT' ? 'change' : 'input';
+      input.addEventListener(evt, function(){ onChange(input.getAttribute('data-field'), input.value, tr); });
+    });
+    tr.querySelector('.rm-btn').addEventListener('click', onRemove);
+    return tr;
+  }
+
+  /* =========================================================
+     CATALOGUE DE PERLES
+     ========================================================= */
+
+  function renderPerleSidebar(){
+    elPerleList.innerHTML = '';
+    if(state.perles.length === 0){
+      var li = document.createElement('li');
+      li.className = 'empty-sidebar';
+      li.textContent = 'Aucune perle enregistrée.';
+      elPerleList.appendChild(li);
+      return;
+    }
+    state.perles.forEach(function(p){
+      var res = computePerle(p, state.settings);
+      var li = document.createElement('li');
+      li.className = 'model-item' + (p.id === state.selectedPerleId ? ' active' : '');
+      li.innerHTML =
+        thumbHTML(p, '●') +
+        '<span class="info">' +
+          '<div class="name">' + (p.nom || 'Sans nom') + '</div>' +
+          '<div class="price">' + fmtEUR(res.coutUnitaire) + ' / perle</div>' +
+        '</span>';
+      li.addEventListener('click', function(){
+        state.selectedPerleId = p.id;
+        saveState();
+        renderPerleSidebar();
+        renderPerleFiche();
+      });
+      elPerleList.appendChild(li);
+    });
+    loadThumbs(elPerleList);
+  }
+
+  function refreshPerleComputedZones(perle){
+    var res = computePerle(perle, state.settings);
+    var elConso = elPerleContent.querySelector('.consommables-subtotal');
+    if(elConso) elConso.textContent = fmtEUR(res.coutConsommables);
+    var elTimeTotal = elPerleContent.querySelector('.labor-time-total');
+    if(elTimeTotal) elTimeTotal.textContent = res.tempsMin + ' min';
+    var elCostTotal = elPerleContent.querySelector('.labor-cost-total');
+    if(elCostTotal) elCostTotal.textContent = fmtEUR(res.coutMainOeuvre);
+    var tag = elPerleContent.querySelector('.tag');
+    if(tag){
+      tag.querySelector('.price').textContent = fmtEUR(res.coutUnitaire) + ' / perle';
+      tag.querySelector('.d-argile span:last-child').textContent = fmtEUR(res.coutArgile);
+      tag.querySelector('.d-mainoeuvre span:last-child').textContent = fmtEUR(res.coutMainOeuvre);
+      tag.querySelector('.d-consommables span:last-child').textContent = fmtEUR(res.coutConsommables);
+    }
+  }
+
+  function renderPerleFiche(){
+    elPerleContent.innerHTML = '';
+    var perle = state.perles.find(function(p){ return p.id === state.selectedPerleId; });
+
+    if(!perle){
+      var empty = document.createElement('div');
+      empty.className = 'fiche-empty';
+      empty.innerHTML =
+        '<h2>Aucune perle sélectionnée</h2>' +
+        '<p>Créez vos types de perles (7 dans votre cas). Chaque perle a un poids d\'argile, un temps de façonnage et un vernis/peinture — cela donne son coût de production à l\'unité, réutilisable dans tous vos goodies.</p>';
+      var btn = document.createElement('button');
+      btn.className = 'new-btn';
+      btn.style.width = 'auto';
+      btn.textContent = '+ Créer ma première perle';
+      btn.addEventListener('click', createPerle);
+      empty.appendChild(btn);
+      elPerleContent.appendChild(empty);
+      return;
+    }
+
+    var res = computePerle(perle, state.settings);
+
+    var nameRow = document.createElement('div');
+    nameRow.className = 'name-row';
+    nameRow.innerHTML = photoBoxHTML('p', perle) +
+      '<input class="name-input" type="text" placeholder="Nom de la perle" value="' + escapeAttr(perle.nom) + '">' +
+      '<div class="fiche-actions">' +
+        '<button class="icon-btn" data-action="duplicate">Dupliquer</button>' +
+        '<button class="icon-btn danger" data-action="delete">Supprimer</button>' +
+      '</div>';
+    nameRow.querySelector('.name-input').addEventListener('input', function(e){
+      perle.nom = e.target.value;
+      saveState();
+      renderPerleSidebar();
+    });
+    nameRow.querySelector('[data-action=duplicate]').addEventListener('click', function(){
+      var copy = JSON.parse(JSON.stringify(perle));
+      copy.id = genId();
+      copy.nom = (perle.nom || 'Sans nom') + ' (copie)';
+      copy.consommables.forEach(function(c){ c.id = genId(); });
+      state.perles.push(copy);
+      state.selectedPerleId = copy.id;
+      saveState();
+      renderPerleSidebar();
+      renderPerleFiche();
+    });
+    nameRow.querySelector('[data-action=delete]').addEventListener('click', function(){
+      if(!confirm('Supprimer cette perle ? Les modèles qui l\'utilisent devront être corrigés.')) return;
+      state.perles = state.perles.filter(function(p){ return p.id !== perle.id; });
+      state.selectedPerleId = state.perles.length ? state.perles[0].id : null;
+      saveState();
+      renderPerleSidebar();
+      renderPerleFiche();
+    });
+    elPerleContent.appendChild(nameRow);
+
+    /* argile */
+    var argileSection2 = document.createElement('section');
+    argileSection2.className = 'block';
+    argileSection2.innerHTML = '<h3>Argile</h3>';
+    var argileGrid = document.createElement('div');
+    argileGrid.className = 'field-grid';
+    argileGrid.innerHTML =
+      '<div class="field"><label>Poids d\'argile (g)</label><input type="number" min="0" step="0.1" id="input-poids" value="' + perle.poidsG + '"></div>';
+    argileGrid.querySelector('#input-poids').addEventListener('input', function(e){
+      perle.poidsG = e.target.value; saveState(); refreshPerleComputedZones(perle); renderPerleSidebar();
+    });
+    argileSection2.appendChild(argileGrid);
+    elPerleContent.appendChild(argileSection2);
+
+    /* main d'oeuvre détaillée */
+    var laborSection2 = document.createElement('section');
+    laborSection2.className = 'block';
+    laborSection2.innerHTML = "<h3>Main d'œuvre</h3><p class=\"block-note\">Temps de chaque étape, en minutes, pour cette perle.</p>";
+    var laborGrid2 = document.createElement('div');
+    laborGrid2.className = 'field-grid';
+    var laborLabels = [
+      { field:'tempsModelageMin', label:'Temps de modelage (min)' },
+      { field:'tempsPoncageMin', label:'Temps de ponçage (min)' },
+      { field:'tempsPrePeintureMin', label:'Temps de pré-peinture (min)' },
+      { field:'tempsPeintureMin', label:'Temps de peinture (min)' },
+      { field:'tempsVernisMin', label:'Temps de vernis (min)' }
+    ];
+    laborGrid2.innerHTML = laborLabels.map(function(l){
+      return '<div class="field"><label>' + l.label + '</label><input type="number" min="0" step="0.5" data-field="' + l.field + '" value="' + (perle[l.field] || 0) + '"></div>';
+    }).join('') +
+      '<div class="field"><label>Temps total</label><div class="computed labor-time-total">' + perleTempsTotalMin(perle) + ' min</div></div>' +
+      '<div class="field"><label>Coût main d\'œuvre (' + fmtEUR(state.settings.tauxHoraire) + ' / h)</label><div class="computed labor-cost-total">' + fmtEUR(res.coutMainOeuvre) + '</div></div>';
+    laborGrid2.querySelectorAll('input[data-field]').forEach(function(input){
+      input.addEventListener('input', function(){
+        perle[input.getAttribute('data-field')] = input.value;
+        saveState();
+        refreshPerleComputedZones(perle);
+        renderPerleSidebar();
+      });
+    });
+    laborSection2.appendChild(laborGrid2);
+    elPerleContent.appendChild(laborSection2);
+
+    /* consommables (vernis/peinture) */
+    var consoSection = document.createElement('section');
+    consoSection.className = 'block';
+    consoSection.innerHTML = '<h3>Vernis &amp; peinture</h3><p class="block-note">Prix du pot ÷ nombre de perles qu\'il permet de traiter.</p>';
+    var consoTable = document.createElement('table');
+    consoTable.className = 'mat-table';
+    consoTable.innerHTML = '<thead><tr><th>Produit</th><th class="num" style="width:100px;">Prix du pot</th><th class="num" style="width:120px;">Perles / pot</th><th class="num" style="width:90px;">Coût / perle</th><th></th></tr></thead>';
+    var consoBody = document.createElement('tbody');
+    perle.consommables.forEach(function(c){
+      var pieces = parseFloat(c.piecesParPot) || 0;
+      var coutUnit = pieces > 0 ? (parseFloat(c.prixPot)||0) / pieces : 0;
+      var tr = buildRow([
+        { type:'text', field:'nom', placeholder:'ex. vernis mat', value:c.nom },
+        { type:'number', field:'prixPot', value:c.prixPot, step:'0.01', cls:'price' },
+        { type:'number', field:'piecesParPot', value:c.piecesParPot, step:'1', cls:'qty' }
+      ].concat([{ type:'computed', value: fmtEUR(coutUnit) }]),
+      function(field, value, rowEl){
+        c[field] = value;
+        saveState();
+        var p2 = parseFloat(c.piecesParPot) || 0;
+        var cu = p2 > 0 ? (parseFloat(c.prixPot)||0) / p2 : 0;
+        rowEl.querySelector('.computed-cell').textContent = fmtEUR(cu);
+        refreshPerleComputedZones(perle);
+        renderPerleSidebar();
+      },
+      function(){
+        perle.consommables = perle.consommables.filter(function(x){ return x.id !== c.id; });
+        saveState();
+        renderPerleFiche();
+        renderPerleSidebar();
+      });
+      consoBody.appendChild(tr);
+    });
+    var consoSubtotal = document.createElement('tr');
+    consoSubtotal.className = 'subtotal-row';
+    consoSubtotal.innerHTML = '<td colspan="3">Sous-total vernis/peinture</td><td class="num consommables-subtotal">' + fmtEUR(res.coutConsommables) + '</td><td></td>';
+    consoBody.appendChild(consoSubtotal);
+    consoTable.appendChild(consoBody);
+    consoSection.appendChild(consoTable);
+    var addConsoBtn = document.createElement('button');
+    addConsoBtn.className = 'add-row-btn';
+    addConsoBtn.textContent = '+ Ajouter un produit';
+    addConsoBtn.addEventListener('click', function(){
+      perle.consommables.push({ id: genId(), nom:'', prixPot:0, piecesParPot:1 });
+      saveState();
+      renderPerleFiche();
+    });
+    consoSection.appendChild(addConsoBtn);
+    elPerleContent.appendChild(consoSection);
+
+    /* résultat */
+    var resultSection = document.createElement('section');
+    resultSection.className = 'block';
+    resultSection.innerHTML = '<h3>Coût de production unitaire</h3>';
+    var tagWrap = document.createElement('div');
+    tagWrap.className = 'tag-wrap';
+    var tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.innerHTML =
+      '<div class="label">Coût par perle</div>' +
+      '<div class="price">' + fmtEUR(res.coutUnitaire) + ' / perle</div>' +
+      '<div class="cost-detail" style="margin-top:12px;border-top:1px solid var(--hairline);padding-top:12px;">' +
+        '<div class="line d-argile"><span>Argile</span><span>' + fmtEUR(res.coutArgile) + '</span></div>' +
+        "<div class=\"line d-mainoeuvre\"><span>Main d'œuvre</span><span>" + fmtEUR(res.coutMainOeuvre) + '</span></div>' +
+        '<div class="line d-consommables"><span>Vernis / peinture</span><span>' + fmtEUR(res.coutConsommables) + '</span></div>' +
+      '</div>';
+    tagWrap.appendChild(tag);
+    resultSection.appendChild(tagWrap);
+    elPerleContent.appendChild(resultSection);
+  }
+
+  function createPerle(){
+    var p = newPerle();
+    state.perles.push(p);
+    state.selectedPerleId = p.id;
+    saveState();
+    renderPerleSidebar();
+    renderPerleFiche();
+  }
+
+  /* =========================================================
+     PENDENTIFS
+     ========================================================= */
+
+  function renderSidebar(){
+    elModelList.innerHTML = '';
+    var gc = curGoodies(), stt = document.getElementById('side-title'); if(stt && gc) stt.textContent = gc.nom;
+    var lst = catModeles();
+    if(lst.length === 0){
+      var li = document.createElement('li');
+      li.className = 'empty-sidebar';
+      li.textContent = "Aucun modèle pour l'instant.";
+      elModelList.appendChild(li);
+      return;
+    }
+    lst.forEach(function(m){
+      var res = computeModel(m, state.settings);
+      var li = document.createElement('li');
+      li.className = 'model-item' + (m.id === state.selectedId ? ' active' : '');
+      li.innerHTML =
+        thumbHTML(m, '🧿') +
+        '<span class="info">' +
+          '<div class="name">' + (m.nom || 'Sans nom') + '</div>' +
+          '<div class="price">' + fmtEUR(res.prixVente) + '</div>' +
+        '</span>';
+      li.addEventListener('click', function(){
+        state.selectedId = m.id;
+        saveState();
+        renderSidebar();
+        renderFiche();
+      });
+      elModelList.appendChild(li);
+    });
+    loadThumbs(elModelList);
+  }
+
+  function refreshComputedZones(model){
+    var res = computeModel(model, state.settings);
+    var elFourn = elFicheContent.querySelector('.fournitures-subtotal');
+    if(elFourn) elFourn.textContent = fmtEUR(res.coutFournitures);
+    var elAssemble = elFicheContent.querySelector('.assemblage-cost');
+    if(elAssemble) elAssemble.textContent = fmtEUR(res.coutAssemblage);
+    updateTag(model, res);
+  }
+
+  function updateTag(model, res){
+    var tag = elFicheContent.querySelector('.tag');
+    if(!tag) return;
+    tag.querySelector('.price').textContent = fmtEUR(res.prixVente);
+    tag.querySelector('.line-cout span:last-child').textContent = fmtEUR(res.coutRevient);
+    tag.querySelector('.line-marge span:last-child').textContent = fmtEUR(res.margeEuros);
+    tag.querySelector('.line-coef span:last-child').textContent = '×' + res.coefficient.toFixed(2);
+    tag.querySelector('.d-perles span:last-child').textContent = fmtEUR(res.coutPerles);
+    tag.querySelector('.d-fournitures span:last-child').textContent = fmtEUR(res.coutFournitures);
+    tag.querySelector('.d-fil span:last-child').textContent = fmtEUR(res.coutFil);
+    tag.querySelector('.d-assemblage span:last-child').textContent = fmtEUR(res.coutAssemblage);
+    tag.querySelector('.d-emballage span:last-child').textContent = fmtEUR(res.coutEmballage + (res.livraisonIncluse ? res.montantLivraison : 0));
+    var harmoNote = tag.querySelector('.harmo-note');
+    if(harmoNote){
+      if(res.harmoniser){
+        harmoNote.style.display = '';
+        harmoNote.textContent = 'Prix calculé : ' + fmtEUR(res.prixBrut) + ' → harmonisé à ' + fmtEUR(res.prixHarmonise);
+      } else {
+        harmoNote.style.display = '';
+        harmoNote.textContent = 'Prix arrondi suggéré : ' + fmtEUR(res.prixHarmonise);
+      }
+    }
+    var shipNote = tag.querySelector('.shipping-note');
+    if(res.totalClientSiPlus !== null){
+      if(!shipNote){
+        shipNote = document.createElement('div');
+        shipNote.className = 'shipping-note';
+        tag.appendChild(shipNote);
+      }
+      shipNote.innerHTML = 'Livraison facturée en plus : ' + fmtEUR(res.montantLivraison) +
+        '<br>Total payé par le client : <span class="total">' + fmtEUR(res.totalClientSiPlus) + '</span>';
+      shipNote.style.display = '';
+    } else if(shipNote){
+      shipNote.style.display = 'none';
+    }
+  }
+
+  function addSec(sec, id){
+    var key = 'g:' + (curGoodies() ? curGoodies().id : '');
+    if(!on(key, id)) return;
+    var t = sec.querySelector('h3'); if(t && reglesFor(key).labels[id]) t.textContent = reglesFor(key).labels[id];
+    elFicheContent.appendChild(sec);
+  }
+  function renderFiche(){
+    elFicheContent.innerHTML = '';
+    var model = state.modeles.find(function(m){ return m.id === state.selectedId; });
+
+    if(!model){
+      var empty = document.createElement('div');
+      empty.className = 'fiche-empty';
+      empty.innerHTML =
+        '<h2>Aucun modèle sélectionné</h2>' +
+        '<p>Créez un modèle, puis composez-le à partir de vos perles du catalogue (avec leur quantité), ajoutez le fil et le fermoir : le coût de revient se calcule par simple addition.</p>';
+      var btn = document.createElement('button');
+      btn.className = 'new-btn';
+      btn.style.width = 'auto';
+      btn.textContent = '+ Créer mon premier modèle';
+      btn.addEventListener('click', createModel);
+      empty.appendChild(btn);
+      elFicheContent.appendChild(empty);
+      return;
+    }
+
+    var res = computeModel(model, state.settings);
+    var map = perlesById();
+
+    var nameRow = document.createElement('div');
+    nameRow.className = 'name-row';
+    nameRow.innerHTML = photoBoxHTML('m', model) +
+      '<input class="name-input" type="text" placeholder="Nom du modèle" value="' + escapeAttr(model.nom) + '">' +
+      '<div class="fiche-actions">' +
+        '<button class="icon-btn" data-action="duplicate">Dupliquer</button>' +
+        '<button class="icon-btn danger" data-action="delete">Supprimer</button>' +
+      '</div>';
+    nameRow.querySelector('.name-input').addEventListener('input', function(e){
+      model.nom = e.target.value;
+      saveState();
+      renderSidebar();
+    });
+    nameRow.querySelector('[data-action=duplicate]').addEventListener('click', function(){
+      var copy = JSON.parse(JSON.stringify(model));
+      copy.id = genId();
+      copy.nom = (model.nom || 'Sans nom') + ' (copie)';
+      copy.composition.forEach(function(x){ x.id = genId(); });
+      copy.fournitures.forEach(function(x){ x.id = genId(); });
+      state.modeles.push(copy);
+      state.selectedId = copy.id;
+      saveState();
+      renderSidebar();
+      renderFiche();
+    });
+    nameRow.querySelector('[data-action=delete]').addEventListener('click', function(){
+      if(!confirm('Supprimer ce modèle ? Cette action est définitive.')) return;
+      state.modeles = state.modeles.filter(function(m){ return m.id !== model.id; });
+      state.selectedId = state.modeles.length ? state.modeles[0].id : null;
+      saveState();
+      renderSidebar();
+      renderFiche();
+    });
+    elFicheContent.appendChild(nameRow);
+
+    /* Composition */
+    var compoSection = document.createElement('section');
+    compoSection.className = 'block';
+    compoSection.innerHTML = '<h3>Composition</h3><p class="block-note">Choisissez les perles du catalogue et leur quantité dans ce modèle.</p>';
+
+    if(state.perles.length === 0){
+      var warn = document.createElement('p');
+      warn.className = 'block-note';
+      warn.innerHTML = 'Aucune perle dans le catalogue pour l\'instant — <strong>allez d\'abord dans l\'onglet « Catalogue de perles »</strong> pour en créer.';
+      compoSection.appendChild(warn);
+    } else {
+      var compoTable = document.createElement('table');
+      compoTable.className = 'mat-table';
+      compoTable.innerHTML = '<thead><tr><th>Perle</th><th class="num" style="width:70px;">Qté</th><th class="num" style="width:100px;">Coût unit.</th><th class="num" style="width:90px;">Total</th><th></th></tr></thead>';
+      var compoBody = document.createElement('tbody');
+      var options = state.perles.map(function(p){ return { value:p.id, label: (p.nom || 'Sans nom') }; });
+
+      model.composition.forEach(function(c){
+        var perle = map[c.perleId];
+        var coutUnitaire = perle ? computePerle(perle, state.settings).coutUnitaire : 0;
+        var qte = parseFloat(c.qte) || 0;
+        var tr;
+        if(!perle){
+          tr = document.createElement('tr');
+          tr.innerHTML = '<td class="missing-perle">Perle supprimée</td><td class="num">' + qte + '</td><td class="num">—</td><td class="num">—</td><td class="rm"><button class="rm-btn" title="Supprimer">×</button></td>';
+          tr.querySelector('.rm-btn').addEventListener('click', function(){
+            model.composition = model.composition.filter(function(x){ return x.id !== c.id; });
+            saveState(); renderFiche(); renderSidebar();
+          });
+        } else {
+          tr = buildRow([
+            { type:'select', field:'perleId', value:c.perleId, options: options },
+            { type:'number', field:'qte', value:c.qte, step:'1', cls:'qty' },
+            { type:'static', value: fmtEUR(coutUnitaire), cls:'num' }
+          ].concat([{ type:'computed', value: fmtEUR(qte * coutUnitaire) }]),
+          function(field, value, rowEl){
+            c[field] = value;
+            saveState();
+            renderFiche();
+          },
+          function(){
+            model.composition = model.composition.filter(function(x){ return x.id !== c.id; });
+            saveState();
+            renderFiche();
+            renderSidebar();
+          });
+        }
+        compoBody.appendChild(tr);
+      });
+
+      var compoSubtotal = document.createElement('tr');
+      compoSubtotal.className = 'subtotal-row';
+      compoSubtotal.innerHTML = '<td colspan="3">Sous-total perles</td><td class="num">' + fmtEUR(res.coutPerles) + '</td><td></td>';
+      compoBody.appendChild(compoSubtotal);
+      compoTable.appendChild(compoBody);
+      compoSection.appendChild(compoTable);
+
+      var addCompoBtn = document.createElement('button');
+      addCompoBtn.className = 'add-row-btn';
+      addCompoBtn.textContent = '+ Ajouter une perle au modèle';
+      addCompoBtn.addEventListener('click', function(){
+        model.composition.push({ id: genId(), perleId: state.perles[0].id, qte: 1 });
+        saveState();
+        renderFiche();
+      });
+      compoSection.appendChild(addCompoBtn);
+    }
+    addSec(compoSection, 'perles');
+
+    /* Fournitures (fermoir, etc.) */
+    var fournSection = document.createElement('section');
+    fournSection.className = 'block';
+    fournSection.innerHTML = '<h3>Fermoir &amp; fournitures</h3>';
+    var fournTable = document.createElement('table');
+    fournTable.className = 'mat-table';
+    fournTable.innerHTML = '<thead><tr><th>Article</th><th class="num" style="width:70px;">Qté</th><th class="num" style="width:100px;">Prix unit.</th><th class="num" style="width:90px;">Total</th><th></th></tr></thead>';
+    var fournBody = document.createElement('tbody');
+    model.fournitures.forEach(function(f){
+      var tr = buildRow([
+        { type:'text', field:'nom', placeholder:'ex. fermoir laiton', value:f.nom },
+        { type:'number', field:'qte', value:f.qte, step:'1', cls:'qty' },
+        { type:'number', field:'prixUnitaire', value:f.prixUnitaire, step:'0.01', cls:'price' }
+      ].concat([{ type:'computed', value: fmtEUR((parseFloat(f.qte)||0)*(parseFloat(f.prixUnitaire)||0)) }]),
+      function(field, value, rowEl){
+        f[field] = value;
+        saveState();
+        rowEl.querySelector('.computed-cell').textContent = fmtEUR((parseFloat(f.qte)||0)*(parseFloat(f.prixUnitaire)||0));
+        refreshComputedZones(model);
+        renderSidebar();
+      },
+      function(){
+        model.fournitures = model.fournitures.filter(function(x){ return x.id !== f.id; });
+        saveState();
+        renderFiche();
+        renderSidebar();
+      });
+      fournBody.appendChild(tr);
+    });
+    var fournSubtotal = document.createElement('tr');
+    fournSubtotal.className = 'subtotal-row';
+    fournSubtotal.innerHTML = '<td colspan="3">Sous-total fournitures</td><td class="num fournitures-subtotal">' + fmtEUR(res.coutFournitures) + '</td><td></td>';
+    fournBody.appendChild(fournSubtotal);
+    fournTable.appendChild(fournBody);
+    fournSection.appendChild(fournTable);
+    var addFournBtn = document.createElement('button');
+    addFournBtn.className = 'add-row-btn';
+    addFournBtn.textContent = '+ Ajouter un article';
+    addFournBtn.addEventListener('click', function(){
+      model.fournitures.push({ id: genId(), nom:'', qte:1, prixUnitaire:0 });
+      saveState();
+      renderFiche();
+    });
+    fournSection.appendChild(addFournBtn);
+    addSec(fournSection, 'fournitures');
+
+    /* Fil + assemblage */
+    var filSection = document.createElement('section');
+    filSection.className = 'block';
+    filSection.innerHTML = "<h3>Fil &amp; assemblage</h3>";
+    var filGrid = document.createElement('div');
+    filGrid.className = 'field-grid';
+    filGrid.innerHTML =
+      '<div class="field"><label>Coût du fil (forfait)</label><input type="number" min="0" step="0.01" id="input-fil" value="' + model.coutFil + '"></div>' +
+      "<div class=\"field\"><label>Temps d'assemblage (minutes)</label><input type=\"number\" min=\"0\" step=\"1\" id=\"input-assemblage\" value=\"" + model.tempsAssemblageMin + '"></div>' +
+      "<div class=\"field\"><label>Coût de l'assemblage</label><div class=\"computed assemblage-cost\">" + fmtEUR(res.coutAssemblage) + '</div></div>';
+    filGrid.querySelector('#input-fil').addEventListener('input', function(e){
+      model.coutFil = e.target.value; saveState(); refreshComputedZones(model); renderSidebar();
+    });
+    filGrid.querySelector('#input-assemblage').addEventListener('input', function(e){
+      model.tempsAssemblageMin = e.target.value; saveState(); refreshComputedZones(model); renderSidebar();
+    });
+    filSection.appendChild(filGrid);
+    addSec(filSection, 'filassemblage');
+
+    /* Emballage & livraison */
+    var packSection = document.createElement('section');
+    packSection.className = 'block';
+    packSection.innerHTML = '<h3>Emballage &amp; livraison</h3>';
+    var packGrid = document.createElement('div');
+    packGrid.className = 'field-grid';
+    packGrid.innerHTML =
+      '<div class="field"><label>Coût emballage</label><input type="number" min="0" step="0.1" id="input-emballage" value="' + model.coutEmballage + '"></div>' +
+      '<div class="field"><label>Montant livraison</label><input type="number" min="0" step="0.1" id="input-livraison" value="' + model.montantLivraison + '"></div>' +
+      '<div class="field"><label>Traitement de la livraison</label>' +
+        '<div class="radio-group">' +
+          '<label class="radio-option"><input type="radio" name="livraison-mode" value="incluse" ' + (model.livraisonMode !== 'plus' ? 'checked' : '') + '> Incluse dans le prix de vente</label>' +
+          '<label class="radio-option"><input type="radio" name="livraison-mode" value="plus" ' + (model.livraisonMode === 'plus' ? 'checked' : '') + '> Facturée en plus au client</label>' +
+        '</div>' +
+      '</div>';
+    packGrid.querySelector('#input-emballage').addEventListener('input', function(e){
+      model.coutEmballage = e.target.value; saveState(); refreshComputedZones(model); renderSidebar();
+    });
+    packGrid.querySelector('#input-livraison').addEventListener('input', function(e){
+      model.montantLivraison = e.target.value; saveState(); refreshComputedZones(model); renderSidebar();
+    });
+    packGrid.querySelectorAll('input[name=livraison-mode]').forEach(function(r){
+      r.addEventListener('change', function(e){
+        model.livraisonMode = e.target.value; saveState(); refreshComputedZones(model); renderSidebar();
+      });
+    });
+    packSection.appendChild(packGrid);
+    addSec(packSection, 'emballage');
+
+    /* Marge */
+    var cust = reglesFor('g:' + (model.cat || '')).custom;
+    if(cust.length){
+      var exSec = document.createElement('section'); exSec.className = 'block'; exSec.innerHTML = '<h3>Autres coûts</h3>';
+      var exGrid = document.createElement('div'); exGrid.className = 'field-grid';
+      cust.forEach(function(c){
+        var d = document.createElement('div'); d.className = 'field';
+        d.innerHTML = '<label>' + escapeAttr(c.label) + (c.type === 'pct' ? ' (% du coût)' : ' (€)') + '</label><input type="number" min="0" step="0.01" value="' + escapeAttr((model.extras || {})[c.id] || 0) + '">';
+        d.querySelector('input').addEventListener('input', function(e){ model.extras = model.extras || {}; model.extras[c.id] = e.target.value; saveState(); refreshComputedZones(model); renderSidebar(); });
+        exGrid.appendChild(d);
+      });
+      exSec.appendChild(exGrid); elFicheContent.appendChild(exSec);
+    }
+    var marginSection = document.createElement('section');
+    marginSection.className = 'block';
+    marginSection.innerHTML = '<h3>Marge cible</h3>';
+    var marginRow = document.createElement('div');
+    marginRow.className = 'margin-row';
+    marginRow.innerHTML =
+      '<input type="range" id="range-marge" min="0" max="90" step="1" value="' + (parseFloat(model.margeCible)||0) + '">' +
+      '<div class="margin-value" id="marge-value">' + (parseFloat(model.margeCible)||0) + '%</div>';
+    marginRow.querySelector('#range-marge').addEventListener('input', function(e){
+      model.margeCible = e.target.value;
+      marginRow.querySelector('#marge-value').textContent = e.target.value + '%';
+      saveState();
+      refreshComputedZones(model);
+      renderSidebar();
+    });
+    marginSection.appendChild(marginRow);
+    elFicheContent.appendChild(marginSection);
+
+    /* Stock */
+    var stockSection = document.createElement('section');
+    stockSection.className = 'block';
+    stockSection.innerHTML = '<h3>Stock</h3>';
+    var stockGrid = document.createElement('div');
+    stockGrid.className = 'field-grid';
+    stockGrid.innerHTML =
+      '<div class="field"><label>Quantité en stock</label><input type="number" min="0" step="1" id="input-stock" value="' + (parseFloat(model.stockQte)||0) + '"></div>';
+    stockGrid.querySelector('#input-stock').addEventListener('input', function(e){
+      model.stockQte = e.target.value;
+      saveState();
+      renderSidebar();
+    });
+    stockSection.appendChild(stockGrid);
+    addSec(stockSection, 'stock');
+
+    /* Résultat */
+    var resultSection = document.createElement('section');
+    resultSection.className = 'block';
+    resultSection.innerHTML = '<h3>Prix de vente conseillé</h3>';
+
+    var harmoRow = document.createElement('label');
+    harmoRow.className = 'radio-option';
+    harmoRow.style.marginBottom = '14px';
+    harmoRow.innerHTML =
+      '<input type="checkbox" id="input-harmoniser" ' + (model.harmoniser ? 'checked' : '') + '> ' +
+      'Harmoniser le prix (arrondi défini dans les réglages)';
+    harmoRow.querySelector('#input-harmoniser').addEventListener('change', function(e){
+      model.harmoniser = e.target.checked;
+      saveState();
+      refreshComputedZones(model);
+      renderSidebar();
+    });
+    resultSection.appendChild(harmoRow);
+
+    var tagWrap = document.createElement('div');
+    tagWrap.className = 'tag-wrap';
+    var tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.innerHTML =
+      '<div class="label">Prix conseillé</div>' +
+      '<div class="price">' + fmtEUR(res.prixVente) + '</div>' +
+      '<div class="harmo-note" style="font-size:12px;color:var(--ink-faint);margin-top:6px;"></div>' +
+      '<div class="breakdown">' +
+        '<div class="line line-cout"><span>Coût de revient</span><span>' + fmtEUR(res.coutRevient) + '</span></div>' +
+        '<div class="line line-marge margin-line"><span>Marge dégagée</span><span>' + fmtEUR(res.margeEuros) + '</span></div>' +
+        '<div class="line line-coef"><span>Coefficient équivalent</span><span>×' + res.coefficient.toFixed(2) + '</span></div>' +
+      '</div>' +
+      '<div class="cost-detail">' +
+        '<div class="line d-perles"><span>Perles</span><span>' + fmtEUR(res.coutPerles) + '</span></div>' +
+        '<div class="line d-fournitures"><span>Fermoir / fournitures</span><span>' + fmtEUR(res.coutFournitures) + '</span></div>' +
+        '<div class="line d-fil"><span>Fil</span><span>' + fmtEUR(res.coutFil) + '</span></div>' +
+        '<div class="line d-assemblage"><span>Assemblage</span><span>' + fmtEUR(res.coutAssemblage) + '</span></div>' +
+        '<div class="line d-emballage"><span>Emballage / livraison</span><span>' + fmtEUR(res.coutEmballage + (res.livraisonIncluse ? res.montantLivraison : 0)) + '</span></div>' +
+      '</div>';
+    tagWrap.appendChild(tag);
+    resultSection.appendChild(tagWrap);
+    elFicheContent.appendChild(resultSection);
+    updateTag(model, res);
+  }
+
+  function createModel(){
+    var m = newModel();
+    state.modeles.push(m);
+    state.selectedId = m.id;
+    saveState();
+    renderSidebar();
+    renderFiche();
+  }
+
+  /* =========================================================
+     VUE D'ENSEMBLE
+     ========================================================= */
+
+  function renderOverview(){
+    elViewOverview.innerHTML = '';
+    var h = document.createElement('h2');
+    h.textContent = "Vue d'ensemble";
+    var sub = document.createElement('p');
+    sub.className = 'sub';
+    sub.textContent = 'Comparez le coût de revient et le prix conseillé de tous vos goodies.';
+    elViewOverview.appendChild(h);
+    elViewOverview.appendChild(sub);
+
+    if(state.modeles.length === 0){
+      var empty = document.createElement('p');
+      empty.className = 'overview-empty';
+      empty.textContent = "Aucun modèle enregistré pour le moment. Passez sur Goodies > Créer pour en créer un.";
+      elViewOverview.appendChild(empty);
+      return;
+    }
+
+    var rows = state.modeles.map(function(m){
+      return { model: m, res: computeModel(m, state.settings) };
+    }).sort(function(a,b){ return b.res.prixVente - a.res.prixVente; });
+
+    var scroll = document.createElement('div');
+    scroll.className = 'wrap-scroll';
+    var table = document.createElement('table');
+    table.className = 'overview-table';
+    table.innerHTML =
+      '<thead><tr>' +
+        '<th>Modèle</th>' +
+        '<th class="num">Perles</th>' +
+        '<th class="num">Fermoir/fil</th>' +
+        '<th class="num">Assemblage</th>' +
+        '<th class="num">Emballage/livr.</th>' +
+        '<th class="num">Coût de revient</th>' +
+        '<th class="num">Marge</th>' +
+        '<th class="num">Prix de vente</th>' +
+      '</tr></thead>';
+    var tbody = document.createElement('tbody');
+    rows.forEach(function(row){
+      var m = row.model, r = row.res;
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td class="model-name">' + (m.nom || 'Sans nom') + '</td>' +
+        '<td class="num">' + fmtEUR(r.coutPerles) + '</td>' +
+        '<td class="num">' + fmtEUR(r.coutFournitures + r.coutFil) + '</td>' +
+        '<td class="num">' + fmtEUR(r.coutAssemblage) + '</td>' +
+        '<td class="num">' + fmtEUR(r.coutEmballage + (r.livraisonIncluse ? r.montantLivraison : 0)) + '</td>' +
+        '<td class="num">' + fmtEUR(r.coutRevient) + '</td>' +
+        '<td class="num">' + (parseFloat(m.margeCible)||0) + '%</td>' +
+        '<td class="num price-cell">' + fmtEUR(r.prixVente) + '</td>';
+      tr.querySelector('.model-name').addEventListener('click', function(){
+        state.selectedId = m.id;
+        currentTab = 'fiche';
+        saveState();
+        switchTab();
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    scroll.appendChild(table);
+    elViewOverview.appendChild(scroll);
+  }
+
+  /* =========================================================
+     STOCK
+     ========================================================= */
+
+  function renderStock(){
+    elViewStock.innerHTML = '';
+    var h = document.createElement('h2');
+    h.textContent = 'Stock';
+    var sub = document.createElement('p');
+    sub.className = 'sub';
+    sub.textContent = "Quantités restantes et chiffre d'affaires potentiel si tout le stock est vendu.";
+    elViewStock.appendChild(h);
+    elViewStock.appendChild(sub);
+
+    if(state.modeles.length === 0){
+      var empty = document.createElement('p');
+      empty.className = 'overview-empty';
+      empty.textContent = "Aucun modèle créé pour le moment. Passez sur Goodies > Créer pour en créer un, puis renseignez sa quantité en stock ici.";
+      elViewStock.appendChild(empty);
+      return;
+    }
+
+    var rows = state.modeles.map(function(m){ return { model:m, res: computeModel(m, state.settings) }; });
+
+    var scroll = document.createElement('div');
+    scroll.className = 'wrap-scroll';
+    var table = document.createElement('table');
+    table.className = 'overview-table';
+    table.innerHTML =
+      '<thead><tr>' +
+        '<th>Modèle</th>' +
+        '<th class="num" style="width:130px;">En stock</th>' +
+        '<th class="num">Coût unitaire</th>' +
+        '<th class="num">Prix de vente</th>' +
+        '<th class="num">Valeur du stock (coût)</th>' +
+        "<th class=\"num\">CA potentiel</th>" +
+        '<th class="num">Marge potentielle</th>' +
+      '</tr></thead>';
+    var tbody = document.createElement('tbody');
+
+    var totalQte = 0, totalValeurStock = 0, totalCA = 0, totalMarge = 0;
+
+    rows.forEach(function(row){
+      var m = row.model, r = row.res;
+      var qte = parseFloat(m.stockQte) || 0;
+      var valeurStock = r.coutRevient * qte;
+      var ca = r.prixVente * qte;
+      var margePot = ca - valeurStock;
+      totalQte += qte; totalValeurStock += valeurStock; totalCA += ca; totalMarge += margePot;
+
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td class="model-name"><span style="display:inline-flex;align-items:center;gap:10px">' + thumbHTML(m, '🧿') + esc(m.nom || 'Sans nom') + '</span></td>' +
+        '<td class="num"><div class="step"><button data-d="-1" title="Un de moins">−</button><b>' + qte + '</b><button data-d="1" title="Un de plus">+</button></div></td>' +
+        '<td class="num">' + fmtEUR(r.coutRevient) + '</td>' +
+        '<td class="num price-cell">' + fmtEUR(r.prixVente) + '</td>' +
+        '<td class="num">' + fmtEUR(valeurStock) + '</td>' +
+        '<td class="num">' + fmtEUR(ca) + '</td>' +
+        '<td class="num">' + fmtEUR(margePot) + '</td>';
+      tr.querySelector('.model-name').addEventListener('click', function(){
+        state.selectedId = m.id;
+        currentTab = 'fiche';
+        saveState();
+        switchTab();
+      });
+      Array.prototype.forEach.call(tr.querySelectorAll('.step button'), function(b){
+        b.addEventListener('click', function(){ m.stockQte = Math.max(0, qte + (+b.dataset.d)); saveState(); renderStock(); });
+      });
+      tbody.appendChild(tr);
+    });
+
+    var totalTr = document.createElement('tr');
+    totalTr.innerHTML =
+      '<td style="font-weight:700;">Total</td>' +
+      '<td class="num" style="font-weight:700;">' + totalQte + '</td>' +
+      '<td class="num"></td>' +
+      '<td class="num"></td>' +
+      '<td class="num" style="font-weight:700;">' + fmtEUR(totalValeurStock) + '</td>' +
+      '<td class="num" style="font-weight:700;">' + fmtEUR(totalCA) + '</td>' +
+      '<td class="num price-cell" style="font-weight:700;">' + fmtEUR(totalMarge) + '</td>';
+    tbody.appendChild(totalTr);
+
+    table.appendChild(tbody);
+    scroll.appendChild(table);
+    elViewStock.appendChild(scroll);
+    loadThumbs(elViewStock);
+  }
+
+  /* =========================================================
+     RATIOS DE RENTABILITÉ
+     ========================================================= */
+
+  function renderRatios(){
+    elViewRatios.innerHTML = '';
+    var h = document.createElement('h2');
+    h.textContent = 'Ratios de rentabilité';
+    var sub = document.createElement('p');
+    sub.className = 'sub';
+    sub.textContent = 'Taux de marque (marge ÷ prix de vente) et taux de marge (marge ÷ coût de revient), modèle par modèle.';
+    elViewRatios.appendChild(h);
+    elViewRatios.appendChild(sub);
+
+    if(state.modeles.length === 0){
+      var empty = document.createElement('p');
+      empty.className = 'overview-empty';
+      empty.textContent = "Aucun modèle créé pour le moment. Passez sur Goodies > Créer pour en créer un.";
+      elViewRatios.appendChild(empty);
+      return;
+    }
+
+    var note = document.createElement('p');
+    note.className = 'block-note';
+    note.style.marginBottom = '20px';
+    note.innerHTML = "Le <strong>taux de marque</strong> exprime la marge en % du prix de vente (ce que voit le client). Le <strong>taux de marge</strong> exprime la marge en % du coût de revient (le multiplicateur appliqué à vos coûts). Les deux mesurent la même marge, vus depuis deux références différentes.";
+    elViewRatios.appendChild(note);
+
+    var rows = state.modeles.map(function(m){ return { model:m, res: computeModel(m, state.settings) }; });
+
+    var scroll = document.createElement('div');
+    scroll.className = 'wrap-scroll';
+    var table = document.createElement('table');
+    table.className = 'overview-table';
+    table.innerHTML =
+      '<thead><tr>' +
+        '<th>Modèle</th>' +
+        '<th class="num">Coût de revient</th>' +
+        '<th class="num">Prix de vente</th>' +
+        '<th class="num">Marge</th>' +
+        '<th class="num">Taux de marque</th>' +
+        '<th class="num">Taux de marge</th>' +
+        '<th class="num">Coefficient</th>' +
+      '</tr></thead>';
+    var tbody = document.createElement('tbody');
+    rows.forEach(function(row){
+      var m = row.model, r = row.res;
+      var tauxMarque = r.prixVente > 0 ? (r.margeEuros / r.prixVente) * 100 : 0;
+      var tauxMarge = r.coutRevient > 0 ? (r.margeEuros / r.coutRevient) * 100 : 0;
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td class="model-name">' + (m.nom || 'Sans nom') + '</td>' +
+        '<td class="num">' + fmtEUR(r.coutRevient) + '</td>' +
+        '<td class="num price-cell">' + fmtEUR(r.prixVente) + '</td>' +
+        '<td class="num">' + fmtEUR(r.margeEuros) + '</td>' +
+        '<td class="num">' + tauxMarque.toFixed(1) + ' %</td>' +
+        '<td class="num">' + tauxMarge.toFixed(1) + ' %</td>' +
+        '<td class="num">×' + r.coefficient.toFixed(2) + '</td>';
+      tr.querySelector('.model-name').addEventListener('click', function(){
+        state.selectedId = m.id;
+        currentTab = 'fiche';
+        saveState();
+        switchTab();
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    scroll.appendChild(table);
+    elViewRatios.appendChild(scroll);
+
+    /* vue globale pondérée par le stock */
+    var totalStock = state.modeles.reduce(function(s,m){ return s + (parseFloat(m.stockQte)||0); }, 0);
+    var pondereParStock = totalStock > 0;
+    var totalCoutP = 0, totalPrixP = 0;
+    rows.forEach(function(row){
+      var poids = pondereParStock ? (parseFloat(row.model.stockQte)||0) : 1;
+      totalCoutP += row.res.coutRevient * poids;
+      totalPrixP += row.res.prixVente * poids;
+    });
+    var margeGlobale = totalPrixP - totalCoutP;
+    var tauxMarqueGlobal = totalPrixP > 0 ? (margeGlobale / totalPrixP) * 100 : 0;
+    var tauxMargeGlobal = totalCoutP > 0 ? (margeGlobale / totalCoutP) * 100 : 0;
+    var coefficientGlobal = totalCoutP > 0 ? totalPrixP / totalCoutP : 0;
+
+    var globalSection = document.createElement('section');
+    globalSection.className = 'block';
+    globalSection.style.marginTop = '30px';
+    globalSection.innerHTML = '<h3>Vue globale' + (pondereParStock ? ' (pondérée par le stock)' : ' (moyenne simple, aucun stock renseigné)') + '</h3>';
+    var tagWrap = document.createElement('div');
+    tagWrap.className = 'tag-wrap';
+    var tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.innerHTML =
+      '<div class="label">Rentabilité globale</div>' +
+      '<div class="price">' + tauxMarqueGlobal.toFixed(1) + ' %</div>' +
+      '<div class="breakdown">' +
+        '<div class="line"><span>Taux de marque</span><span>' + tauxMarqueGlobal.toFixed(1) + ' %</span></div>' +
+        '<div class="line"><span>Taux de marge</span><span>' + tauxMargeGlobal.toFixed(1) + ' %</span></div>' +
+        '<div class="line"><span>Coefficient multiplicateur</span><span>×' + coefficientGlobal.toFixed(2) + '</span></div>' +
+      '</div>' +
+      '<div class="cost-detail">' +
+        '<div class="line"><span>' + (pondereParStock ? 'Coût total du stock' : 'Coût total (1 de chaque)') + '</span><span>' + fmtEUR(totalCoutP) + '</span></div>' +
+        '<div class="line"><span>' + (pondereParStock ? 'CA potentiel total' : 'Prix total (1 de chaque)') + '</span><span>' + fmtEUR(totalPrixP) + '</span></div>' +
+        '<div class="line"><span>Marge totale</span><span>' + fmtEUR(margeGlobale) + '</span></div>' +
+      '</div>';
+    tagWrap.appendChild(tag);
+    globalSection.appendChild(tagWrap);
+    elViewRatios.appendChild(globalSection);
+  }
+
+  /* =========================================================
+     TABS & SETTINGS
+     ========================================================= */
+
+  /* =========================================================
+     ŒUVRES, TIRAGES & DÉPENSES
+     ========================================================= */
+  var elViewOeuvres = document.getElementById('view-oeuvres');
+  var elViewDepenses = document.getElementById('view-depenses');
+  var CATS = ['Matériel (peinture, toiles…)','Perles, argile & fournitures','Impression','Emballage & envoi','Loyer atelier','Frais fixes','Frais de plateforme','Autre'];
+  var FIXES = ['Loyer atelier','Frais fixes'];
+  var USAGES = ['Général','Goodies','Toiles / originaux','Prints'];
+  var draft = null, depYear = null;
+
+  function ensureState(){
+    if(!Array.isArray(state.oeuvres)) state.oeuvres = [];
+    if(!Array.isArray(state.depenses)) state.depenses = [];
+    if(typeof state.settings.piecesParMois === 'undefined') state.settings.piecesParMois = 20;
+    if(!Array.isArray(state.catsOeuvres)) state.catsOeuvres = [];
+    if(!state.reglages || typeof state.reglages !== 'object') state.reglages = {};
+    certInit();
+    if(!Array.isArray(state.ventesGoodies)) state.ventesGoodies = [];
+    if(!Array.isArray(state.goodiesCats) || !state.goodiesCats.length) state.goodiesCats = [{id:'bijoux', nom:'Bijoux de sac'}];
+    if(!state.goodiesCats.some(function(g){ return g.id === state.goodiesCatId; })) state.goodiesCatId = state.goodiesCats[0].id;
+    state.modeles.forEach(function(m){ if(!state.goodiesCats.some(function(g){ return g.id === m.cat; })) m.cat = state.goodiesCats[0].id; });
+    state.oeuvres.forEach(function(o){ if(!o.cat) o.cat = o.type; });
+  }
+  ensureState();
+
+  function num(v){ return parseFloat(v) || 0; }
+  function esc(s){ return escapeAttr(s); }
+  function opts(list, sel){ return list.map(function(x){ return '<option' + (x === sel ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join(''); }
+  function todayISO(){ var d = new Date(); return d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2); }
+
+  /* frais d'atelier : moyenne mensuelle (loyer + frais fixes) sur les 12 derniers mois saisis */
+  function fraisFixesMensuels(){
+    var byM = {};
+    state.depenses.forEach(function(d){
+      if(FIXES.indexOf(d.categorie) > -1 && d.date){ var k = d.date.slice(0,7); byM[k] = (byM[k]||0) + num(d.montant); }
+    });
+    var keys = Object.keys(byM).sort().slice(-12);
+    return keys.length ? keys.reduce(function(s,k){ return s + byM[k]; }, 0) / keys.length : 0;
+  }
+  function quotePart(){ return fraisFixesMensuels() / Math.max(1, num(state.settings.piecesParMois)); }
+
+  /* ---------------- œuvres ---------------- */
+  function newOeuvre(type, cat){
+    return {
+      id: genId(), nom: '', type: type, cat: cat, dimensions: '',
+      materiaux: type === 'print' ? [{nom:'Papier', cout:0}] : [{nom:'Toile / support', cout:0},{nom:'Peinture', cout:0}],
+      description: '', realise: '', image: false,
+      longueur: 0, largeur: 0, coefficient: '', format: '', prixTaille: 0,
+      heures: 0, support: 0, emballage: 0, livraison: 0,
+      coutImpression: 0, quantite: 10, commission: 0,
+      margeCible: state.settings.margeDefaut, inclureAtelier: true
+    };
+  }
+  function computeOeuvre(o){
+    var K = o.cat, print = o.type === 'print', q = print ? Math.max(1, num(o.quantite)) : 1;
+    var mat = on(K,'materiaux') ? (o.materiaux||[]).reduce(function(s,l){ return s + num(l.cout); }, 0) : 0;
+    var impr = print && on(K,'impression') ? num(o.coutImpression) / q : 0;
+    var mo = 0;
+    var atelier = on(K,'atelier') && o.inclureAtelier ? quotePart() : 0;
+    var base = mat + impr + mo + (reglesFor(K).methode === 'taille' && on(K,'livraison') ? num(o.livraison) : 0) + atelier;
+    var cout = base + extrasCost(o.extras, reglesFor(K).custom, base);
+    var marge = Math.max(0, num(o.margeCible)), comm = 0;
+    var R0 = reglesFor(K), meth = R0.methode;
+    if(meth === 'cote' || meth === 'taille'){
+      var sup = 0, emb = 0, liv = (meth === 'taille' && on(K,'livraison')) ? num(o.livraison) : 0;
+      var ex = extrasCost(o.extras, R0.custom, base), parts = [];
+      if(meth === 'cote'){
+        var coef = (o.coefficient !== undefined && o.coefficient !== '') ? num(o.coefficient) : num(R0.coef);
+        parts.push(['Cote : (L + l) × coefficient', (num(o.longueur) + num(o.largeur)) * coef], ['Matériel', mat]);
+      } else {
+        var fm = R0.formats.filter(function(x){ return x.id === o.format; })[0] || (o.format === 'autre' ? null : R0.formats[0]);
+        parts.push(['Prix selon la taille', fm ? num(fm.prix) : num(o.prixTaille)], ['Impression', impr]);
+      }
+      parts.push(['Cadre / support', sup], ['Emballage', emb], [meth === 'taille' ? 'Envoi' : 'Livraison', liv], ['Autres coûts', ex]);
+      var prixF = parts.reduce(function(s,p){ return s + p[1]; }, 0);
+      var mn = prixF - cout - prixF * comm / 100;
+      return { cout:cout, mat:mat, impr:impr, mo:mo, atelier:atelier, prix:prixF, margeNette:mn, q:q, taux: prixF > 0 ? mn / prixF * 100 : 0, parts:parts };
+    }
+    var part = Math.min(marge + comm, 95);
+    var brut = cout / (1 - part/100);
+    var prix = harmonizePrice(brut, state.settings.harmoMode);
+    var margeNette = prix - cout - prix * comm/100;
+    return { cout:cout, mat:mat, impr:impr, mo:mo, atelier:atelier, prix:prix, margeNette:margeNette, q:q,
+             taux: prix > 0 ? margeNette / prix * 100 : 0 };
+  }
+  function resHTML(o){
+    var r = computeOeuvre(o), print = o.type === 'print';
+    var lines = r.parts
+      ? r.parts.filter(function(p){ return p[1]; }).map(function(p){ return '<div class="line"><span>' + esc(p[0]) + '</span><span>' + fmtEUR(p[1]) + '</span></div>'; }).join('') + '<div class="line"><span>Coût de revient</span><span>' + fmtEUR(r.cout) + '</span></div>'
+      : '<div class="line"><span>Coût de revient</span><span>' + fmtEUR(r.cout) + '</span></div>' +
+        '<div class="line"><span>dont matériaux' + (print ? ' + impression' : '') + '</span><span>' + fmtEUR(r.mat + r.impr) + '</span></div>' +
+        '<div class="line"><span>dont temps de travail</span><span>' + fmtEUR(r.mo) + '</span></div>' +
+        '<div class="line"><span>dont quote-part d\'atelier</span><span>' + fmtEUR(r.atelier) + '</span></div>';
+    return '<div class="tag small"><div class="label">Prix conseillé' + (print ? ' (par exemplaire)' : '') + '</div>' +
+      '<div class="price">' + fmtEUR(r.prix) + '</div><div class="breakdown">' + lines +
+      '<div class="line margin-line"><span>' + (r.parts ? 'Marge dégagée' : 'Marge nette') + '</span><span>' + fmtEUR(r.margeNette) + ' (' + r.taux.toFixed(0) + ' %)</span></div></div>' +
+      (print ? '<div class="cost-detail"><div class="line"><span>Tirage de ' + r.q + ' ex. vendu en entier</span><span>' + fmtEUR(r.prix * r.q) + '</span></div><div class="line"><span>Marge totale</span><span>' + fmtEUR(r.margeNette * r.q) + '</span></div></div>' : '') +
+      '</div>';
+  }
+  /* ---------------- certificat d'authenticité ---------------- */
+  function certInit(){
+    var c = state.cert = state.cert || {};
+    var d = {
+      artiste: '', titre: 'Certificat d\'authenticité', lieu: '', prefixe: 'CA', compteur: 0, mentions: '',
+      texte: 'Je soussigné(e) {artiste}, artiste, certifie que l\'œuvre « {titre} », réalisée en {annee}, est une œuvre originale et unique, conçue et exécutée de ma main.',
+      textePrint: 'Je soussigné(e) {artiste}, artiste, certifie que « {titre} » est un tirage d\'art de mon œuvre, exemplaire {exemplaire}.'
+    };
+    Object.keys(d).forEach(function(k){ if(c[k] === undefined) c[k] = d[k]; });
+  }
+  function frDate(s){
+    if(!s) return '';
+    var d = new Date(s + 'T12:00:00');
+    return isNaN(d) ? s : d.toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'});
+  }
+  function certNumero(){
+    certInit(); state.cert.compteur = num(state.cert.compteur) + 1;
+    return (state.cert.prefixe || 'CA') + '-' + new Date().getFullYear() + '-' + ('00' + state.cert.compteur).slice(-3);
+  }
+  function certDims(o){
+    var R = reglesFor(o.cat);
+    if(R.methode === 'cote' && (num(o.longueur) || num(o.largeur))) return o.longueur + ' × ' + o.largeur + ' cm';
+    if(R.methode === 'taille'){ var f = R.formats.filter(function(x){ return x.id === o.format; })[0]; if(f) return f.nom; }
+    return o.dimensions || '';
+  }
+  function certText(tpl, o, ce){
+    var map = { artiste: state.cert.artiste || '…', titre: o.nom || 'Sans titre', annee: (o.realise || '').slice(0,4) || '…', technique: ce.technique || '…', dimensions: ce.dimensions || '…', acheteur: ce.acheteur || '…', exemplaire: ce.exemplaire || '…', date: frDate(ce.date) };
+    return esc(tpl).replace(/\{(\w+)\}/g, function(m, k){ return map[k] !== undefined ? esc(map[k]) : m; });
+  }
+  function certHTML(o){
+    var c = state.cert, ce = o.certificat, print = o.type === 'print';
+    var rows = [['Titre', o.nom || 'Sans titre'], ['Technique', ce.technique], ['Dimensions', ce.dimensions], ['Année de réalisation', (o.realise || '').slice(0,4)]];
+    if(print) rows.push(['Exemplaire', ce.exemplaire]);
+    rows.push(['Acquéreur', ce.acheteur]);
+    return '<div class="cert"><div class="cert-in"><div class="cert-ttl">' + esc(c.titre) + '</div><div class="cert-art">' + esc(c.artiste) + '</div>' +
+      '<div class="cert-img"><img data-certimg alt=""></div>' +
+      '<p class="cert-body">' + certText(print ? c.textePrint : c.texte, o, ce) + '</p>' +
+      '<table class="cert-tab">' + rows.filter(function(r){ return r[1]; }).map(function(r){ return '<tr><th>' + r[0] + '</th><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>' +
+      '<div class="cert-sign"><div>' + (c.lieu ? 'Fait à ' + esc(c.lieu) + ', le ' : 'Le ') + esc(frDate(ce.date)) + '</div><div class="cert-sig"><img data-certsig alt="" style="display:none"></div><div class="cert-line">' + esc(c.artiste) + '</div></div>' +
+      '<div class="cert-foot"><span>N° ' + esc(ce.numero) + '</span><span>' + esc(c.mentions) + '</span></div></div></div>';
+  }
+  function certLoadImgs(o, root){
+    var im = root.querySelector('[data-certimg]');
+    if(im){
+      if(o.image) dbDo('readonly', function(s){ return s.get('img:' + o.id); }).then(function(b){ if(b) im.src = URL.createObjectURL(b); else im.parentNode.style.display = 'none'; }).catch(function(){});
+      else im.parentNode.style.display = 'none';
+    }
+    var sg = root.querySelector('[data-certsig]');
+    if(sg) dbDo('readonly', function(s){ return s.get('sig'); }).then(function(b){ if(b){ sg.src = URL.createObjectURL(b); sg.style.display = 'block'; } }).catch(function(){});
+  }
+  function openCert(o){
+    certInit();
+    if(!o.certificat){
+      o.certificat = { numero: certNumero(), date: (o.vente && o.vente.date) || todayISO(), acheteur: (o.vente && o.vente.note) || '', technique: '', dimensions: certDims(o), exemplaire: '' };
+      saveState();
+    }
+    var ce = o.certificat, print = o.type === 'print';
+    function fld(label, k, type){ return '<div class="field"><label>' + label + '</label><input type="' + (type || 'text') + '" data-ce="' + k + '" value="' + esc(ce[k]) + '"></div>'; }
+    var ov = document.createElement('div'); ov.className = 'cert-overlay';
+    ov.innerHTML = '<div class="cert-panel"><h3>Certificat d\'authenticité</h3>' +
+      fld('Numéro', 'numero') + fld('Date du certificat', 'date', 'date') + fld('Acquéreur', 'acheteur') + fld('Technique (ex. huile sur toile)', 'technique') + fld('Dimensions', 'dimensions') +
+      (print ? fld('Exemplaire (ex. 3 / 10)', 'exemplaire') : '') +
+      '<div class="toolbar" style="margin:6px 0 0"><button class="new-btn" style="width:auto" data-do="print">Imprimer / enregistrer en PDF</button><button class="icon-btn" data-do="close">Fermer</button></div>' +
+      '<p class="hint">Dans la fenêtre d\'impression, choisissez « Enregistrer au format PDF » pour en garder un fichier. Le certificat reste aussi enregistré dans la fiche. Nom, texte et signature se règlent dans Réglages.</p></div>' +
+      '<div class="cert-print" id="cert-prev"></div>';
+    document.body.appendChild(ov);
+    var prev = ov.querySelector('#cert-prev');
+    function draw(){ prev.innerHTML = certHTML(o); certLoadImgs(o, prev); }
+    draw();
+    ov.addEventListener('input', function(e){ var k = e.target.dataset.ce; if(k){ ce[k] = e.target.value; saveState(); draw(); } });
+    ov.addEventListener('click', function(e){
+      var a = e.target.dataset.do;
+      if(a === 'print') window.print();
+      else if(a === 'close'){ ov.remove(); renderOeuvres(); }
+    });
+  }
+  function loadSigPreview(){
+    var box = document.getElementById('sig-prev'); if(!box) return;
+    dbDo('readonly', function(s){ return s.get('sig'); }).then(function(b){
+      if(b){ box.innerHTML = ''; var im = document.createElement('img'); im.style.objectFit = 'contain'; im.src = URL.createObjectURL(b); box.appendChild(im); }
+    }).catch(function(){});
+  }
+
+  /* ---------------- ventes ---------------- */
+  var elViewVentes = document.getElementById('view-ventes');
+  var venteYear = null, venteForm = null;
+  function yearOf(d){ return d ? d.slice(0,4) : 'Sans date'; }
+  function allVentes(){
+    var out = [];
+    state.oeuvres.forEach(function(o){
+      if(!o.vente) return;
+      var n = venteNet(o);
+      out.push({ kind:'oeuvre', id:o.id, date:o.vente.date || '', nom:o.nom || 'Sans titre', cat:catName(o.cat), qte:1, ca:n.px, net:n.net });
+    });
+    (state.ventesGoodies || []).forEach(function(v){
+      var ca = num(v.prix) * num(v.qte);
+      out.push({ kind:'goodies', id:v.id, date:v.date || '', nom:v.nom, cat:v.cat, qte:num(v.qte), ca:ca, net:ca - num(v.cout) * num(v.qte) });
+    });
+    return out;
+  }
+  function goodiesCatNom(m){ var g = state.goodiesCats.filter(function(x){ return x.id === m.cat; })[0]; return g ? g.nom : 'Goodies'; }
+  function prixModele(m){ return computeModel(m, state.settings).prixVente; }
+  function venteFormHTML(){
+    if(!venteForm) return '';
+    var ms = state.modeles;
+    if(!ms.length) return '<div class="card"><p class="hint" style="margin:0">Créez d\'abord un goodie (Goodies › Créer) pour enregistrer sa vente.</p><div class="toolbar" style="margin:10px 0 0"><button class="icon-btn" data-vg="cancel">Fermer</button></div></div>';
+    var f = venteForm;
+    return '<div class="card"><h4>Vente de goodies</h4><div class="field-grid">' +
+      '<div class="field"><label>Goodie vendu</label><select data-vgk="mid">' + ms.map(function(m){ return '<option value="' + m.id + '"' + (m.id === f.mid ? ' selected' : '') + '>' + esc((m.nom || 'Sans nom') + ' · ' + goodiesCatNom(m) + ' · stock ' + (num(m.stockQte))) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label>Quantité</label><input type="number" min="1" step="1" data-vgk="qte" value="' + esc(f.qte) + '"></div>' +
+      '<div class="field"><label>Prix unitaire (€)</label><input type="number" min="0" step="0.01" data-vgk="prix" value="' + esc(f.prix) + '"></div>' +
+      '<div class="field"><label>Date</label><input type="date" data-vgk="date" value="' + esc(f.date) + '"></div>' +
+      '<div class="field"><label>Acheteur / lieu de vente</label><input type="text" data-vgk="note" value="' + esc(f.note) + '"></div></div>' +
+      '<p class="hint">Le stock du goodie diminue automatiquement de la quantité vendue.</p>' +
+      '<div class="toolbar" style="margin:8px 0 0"><button class="new-btn" style="width:auto" data-vg="save">Enregistrer la vente</button><button class="icon-btn" data-vg="cancel">Annuler</button></div></div>';
+  }
+  function renderVentes(){
+    ensureState();
+    var all = allVentes(), years = {};
+    all.forEach(function(v){ years[yearOf(v.date)] = 1; });
+    var yl = Object.keys(years).sort().reverse();
+    if(!venteYear || (yl.length && yl.indexOf(venteYear) < 0)) venteYear = yl[0] || String(new Date().getFullYear());
+    var list = all.filter(function(v){ return yearOf(v.date) === venteYear; });
+    var ca = 0, net = 0, nb = 0, byCat = {}, months = {};
+    list.forEach(function(v){
+      ca += v.ca; net += v.net; nb += v.qte; byCat[v.cat] = (byCat[v.cat] || 0) + v.ca;
+      var k = v.date ? v.date.slice(5,7) : '00'; (months[k] = months[k] || []).push(v);
+    });
+    var keys = Object.keys(months).sort().reverse();
+    var rows = keys.map(function(k){
+      var arr = months[k].sort(function(a,b){ return a.date < b.date ? 1 : -1; });
+      var mt = arr.reduce(function(s,v){ return s + v.ca; }, 0);
+      var name = k === '00' ? 'Sans date' : new Date(2000, +k - 1, 1).toLocaleDateString('fr-FR', {month:'long'}) + ' ' + venteYear;
+      var items = arr.map(function(v){
+        return '<tr><td>' + (v.date ? v.date.slice(8,10) + '/' + k : '—') + '</td><td>' + esc(v.nom) + (v.qte > 1 ? ' <span class="hint">× ' + v.qte + '</span>' : '') + '</td><td class="hint">' + esc(v.cat) + '</td><td class="num">' + fmtEUR(v.ca) + '</td><td class="num">' + fmtEUR(v.net) + '</td><td class="num">' +
+          (v.kind === 'oeuvre' ? '<button class="icon-btn" data-goto="' + v.id + '">Fiche</button>' : '<button class="rm-btn" data-delvg="' + v.id + '" title="Supprimer cette vente">✕</button>') + '</td></tr>';
+      }).join('');
+      return '<details class="month" open><summary><span style="text-transform:capitalize">' + name + '</span><span class="num">' + fmtEUR(mt) + '</span></summary><div class="wrap-scroll"><table class="overview-table"><thead><tr><th>Date</th><th>Pièce</th><th>Catégorie</th><th class="num">Vente</th><th class="num">Bénéfice net</th><th></th></tr></thead><tbody>' + items + '</tbody></table></div></details>';
+    }).join('');
+    var catTxt = Object.keys(byCat).sort(function(a,b){ return byCat[b] - byCat[a]; }).map(function(c){ return '<div class="line"><span>' + esc(c) + '</span><span>' + fmtEUR(byCat[c]) + '</span></div>'; }).join('');
+    elViewVentes.innerHTML =
+      '<h2>Ventes</h2><p class="sub">Tout ce qui a été vendu : toiles, prints, autres pièces (bouton « Vendu » de chaque fiche) et goodies (ajoutés ici).</p>' +
+      '<div class="toolbar"><button class="new-btn" style="width:auto" data-vg="open">+ Vente de goodies</button><span style="margin-left:auto"><select id="v-year">' + opts(yl.length ? yl : [venteYear], venteYear) + '</select></span></div>' +
+      venteFormHTML() +
+      (list.length
+        ? '<div class="stats"><div class="tag small"><div class="label">Ventes ' + esc(venteYear) + '</div><div class="price">' + fmtEUR(ca) + '</div><div class="cost-detail"><div class="line"><span>Pièces vendues</span><span>' + nb + '</span></div><div class="line"><span>Bénéfice net</span><span>' + fmtEUR(net) + '</span></div></div></div>' +
+          '<div class="tag small"><div class="label">Par catégorie</div><div class="cost-detail" style="border:0;margin:0;padding:0;font-size:13.5px;color:var(--ink-dim)">' + catTxt + '</div></div></div>' + rows
+        : '<p class="overview-empty">Aucune vente en ' + esc(venteYear) + '. Utilisez « Vendu » sur une fiche, ou ajoutez une vente de goodies.</p>');
+  }
+  elViewVentes.addEventListener('input', function(e){
+    var k = e.target.dataset.vgk; if(venteForm && k && k !== 'mid') venteForm[k] = e.target.value;
+  });
+  elViewVentes.addEventListener('change', function(e){
+    var t = e.target;
+    if(t.id === 'v-year'){ venteYear = t.value; renderVentes(); }
+    else if(t.dataset.vgk === 'mid'){
+      var m = state.modeles.filter(function(x){ return x.id === t.value; })[0];
+      venteForm.mid = t.value; venteForm.prix = m ? prixModele(m).toFixed(2) : ''; renderVentes();
+    }
+  });
+  elViewVentes.addEventListener('click', function(e){
+    var t = e.target, a = t.dataset.vg;
+    if(a === 'open'){
+      var m0 = state.modeles[0];
+      venteForm = { mid: m0 ? m0.id : '', qte: '1', prix: m0 ? prixModele(m0).toFixed(2) : '', date: todayISO(), note: '' }; renderVentes();
+    }
+    else if(a === 'cancel'){ venteForm = null; renderVentes(); }
+    else if(a === 'save'){
+      var m = state.modeles.filter(function(x){ return x.id === venteForm.mid; })[0], q = num(venteForm.qte);
+      if(!m || q <= 0 || !venteForm.date){ alert('Choisissez un goodie, une quantité et une date.'); return; }
+      state.ventesGoodies.push({ id: genId(), modeleId: m.id, nom: m.nom || 'Sans nom', cat: 'Goodies · ' + goodiesCatNom(m), qte: q, prix: venteForm.prix, cout: computeModel(m, state.settings).coutRevient, date: venteForm.date, note: venteForm.note });
+      m.stockQte = Math.max(0, num(m.stockQte) - q);
+      venteYear = venteForm.date.slice(0,4); venteForm = null; saveState(); renderVentes();
+    }
+    else if(t.dataset.delvg){
+      var v = state.ventesGoodies.filter(function(x){ return x.id === t.dataset.delvg; })[0]; if(!v) return;
+      if(!confirm('Supprimer cette vente ? La quantité retournera en stock.')) return;
+      var mm = state.modeles.filter(function(x){ return x.id === v.modeleId; })[0];
+      if(mm) mm.stockQte = num(mm.stockQte) + num(v.qte);
+      state.ventesGoodies = state.ventesGoodies.filter(function(x){ return x.id !== v.id; }); saveState(); renderVentes();
+    }
+    else if(t.dataset.goto){
+      var o = state.oeuvres.filter(function(x){ return x.id === t.dataset.goto; })[0]; if(!o) return;
+      currentCat = o.cat; currentTab = 'oeuvres'; switchTab();
+      var c = document.querySelector('.card[data-id="' + o.id + '"]'); if(c) c.scrollIntoView();
+    }
+  });
+
+  function venteNet(o){
+    var r = computeOeuvre(o), v = o.vente;
+    var fr = (v.frais || []).reduce(function(s,l){ return s + num(l.cout); }, 0), px = num(v.prix);
+    return { px:px, cout:r.cout, fr:fr, net:px - r.cout - fr };
+  }
+  function venteResHTML(o){
+    var n = venteNet(o);
+    return '<div class="tag small"><div class="label">Bénéfice net</div><div class="price">' + fmtEUR(n.net) + '</div><div class="breakdown">' +
+      '<div class="line"><span>Prix de vente</span><span>' + fmtEUR(n.px) + '</span></div>' +
+      '<div class="line"><span>Coût de revient</span><span>− ' + fmtEUR(n.cout) + '</span></div>' +
+      '<div class="line"><span>Frais de vente</span><span>− ' + fmtEUR(n.fr) + '</span></div></div></div>';
+  }
+  function saleHTML(o){
+    var v = o.vente;
+    var rows = v.frais.map(function(l, i){
+      return '<div class="mrow"><input data-vf="nom" data-vi="' + i + '" value="' + esc(l.nom) + '" placeholder="Frais"><input data-vf="cout" data-vi="' + i + '" type="number" min="0" step="0.01" value="' + esc(l.cout) + '"><button class="rm-btn" data-vrm="' + i + '" title="Retirer">✕</button></div>';
+    }).join('');
+    return '<div class="sale"><h4>Vente</h4><div class="card-grid"><div>' +
+      '<div class="field-grid"><div class="field"><label>Date de vente</label><input type="date" data-v="date" value="' + esc(v.date) + '"></div>' +
+      '<div class="field"><label>Prix de vente (€)</label><input type="number" min="0" step="0.01" data-v="prix" value="' + esc(v.prix) + '"></div>' +
+      '<div class="field"><label>Acheteur / lieu de vente</label><input type="text" data-v="note" value="' + esc(v.note) + '"></div></div>' +
+      '<h4 style="margin-top:16px">Frais liés à la vente</h4>' + rows +
+      '<div class="toolbar" style="margin:8px 0 0">' + ['Poste', 'Cadre', 'Papier bulle', 'Carton / emballage', ''].map(function(n){ return '<button class="icon-btn" data-vadd="' + esc(n) + '">+ ' + (n || 'Autre frais') + '</button>'; }).join('') + '</div>' +
+      '</div><div class="vres">' + venteResHTML(o) + '</div></div>' +
+      '<div class="toolbar" style="margin:14px 0 0"><button class="icon-btn" data-cert>' + (o.certificat ? 'Voir le certificat' : 'Établir le certificat d\'authenticité') + '</button><button class="icon-btn" data-unsell>Remettre en vente</button></div></div>';
+  }
+  function oeuvreCard(o){
+    var print = o.type === 'print', K = o.cat, RGc = reglesFor(K), meth = RGc.methode;
+    function f(label, key, type, hint){
+      return '<div class="field"><label>' + label + '</label><input data-f="' + key + '" type="' + type + '"' + (type === 'number' ? ' min="0" step="0.01"' : '') + ' value="' + esc(o[key]) + '">' + (hint ? '<span class="hint">' + hint + '</span>' : '') + '</div>';
+    }
+    function nf(id, def, key, type, hint){ return on(K,id) ? f(lbl(K,id,def), key, type, hint) : ''; }
+    var mats = o.materiaux.map(function(l,i){
+      return '<div class="mrow"><input data-m="nom" data-i="' + i + '" value="' + esc(l.nom) + '" placeholder="Matériau"><input data-m="cout" data-i="' + i + '" type="number" min="0" step="0.01" value="' + esc(l.cout) + '"><button class="rm-btn" data-rm="' + i + '" title="Retirer">✕</button></div>';
+    }).join('');
+    return '<div class="card" data-id="' + o.id + '">' +
+      '<div class="card-head"><input class="name-input" data-f="nom" placeholder="' + (print ? 'Nom du tirage' : o.cat === 'unique' ? 'Nom de la toile' : 'Nom de l\'œuvre') + '" value="' + esc(o.nom) + '">' +
+      (isBuiltin(o.cat) ? '' : '<select data-f="type"><option value="unique"' + (print ? '' : ' selected') + '>Pièce unique</option><option value="print"' + (print ? ' selected' : '') + '>Tirage / print</option></select>') +
+      '<button class="icon-btn" data-cert>' + (o.certificat ? 'Certificat n° ' + esc(o.certificat.numero) : 'Certificat') + '</button>' + (o.vente ? '<span class="sold-badge">Vendue</span>' : '<button class="icon-btn" data-sell>Vendu</button>') + '<button class="icon-btn danger" data-del>Supprimer</button></div>' +
+      '<div class="o-meta"><div class="oimg" data-oimg="' + o.id + '">' + (o.image ? '<img alt="">' : '<span class="hint">Aucune image</span>') + '</div><div class="o-meta-r">' +
+      '<div class="field"><label>Description</label><textarea data-f="description" rows="3">' + esc(o.description) + '</textarea></div>' +
+      '<div class="field" style="max-width:260px"><label>Réalisée en (mois et année)</label><input type="month" data-f="realise" value="' + esc(o.realise) + '"></div>' +
+      '<div class="toolbar" style="margin:0"><label class="icon-btn" style="cursor:pointer">' + (o.image ? 'Changer l\'image' : '+ Ajouter une image') + '<input type="file" accept="image/*" data-imgfile hidden></label>' + (TH.on ? '<button class="icon-btn" data-thpick>Depuis l\'Atelier</button>' : '') + (o.image ? '<button class="icon-btn danger" data-rmimg>Retirer l\'image</button>' : '') + (TH.on && o.image ? '<button class="icon-btn" data-thsend title="Pour préparer un post ou une candidature">' + (o.thSent ? 'Renvoyer dans l\'Atelier' : 'Envoyer dans l\'Atelier') + '</button>' : '') + '</div></div></div>' +
+      '<div class="card-grid"><div>' +
+      (on(K,'materiaux') ? '<h4>' + esc(lbl(K,'materiaux', print ? 'Coûts par exemplaire' : 'Matériaux utilisés')) + '</h4>' + mats + '<button class="add-row-btn" data-addm>+ Ajouter un matériau</button>' : '') +
+      '<div class="field-grid" style="margin-top:16px">' +
+      (meth === 'cote' ? f('Longueur (cm)', 'longueur', 'number') + f('Largeur (cm)', 'largeur', 'number') + f('Coefficient (€ / cm)', 'coefficient', 'number', 'Cote de l\'artiste · vide = valeur des Réglages')
+        : meth === 'taille' ? '<div class="field"><label>Format</label><select data-f="format">' + RGc.formats.map(function(x){ return '<option value="' + x.id + '"' + (o.format === x.id ? ' selected' : '') + '>' + esc(x.nom) + ' — ' + fmtEUR(num(x.prix)) + '</option>'; }).join('') + '<option value="autre"' + (o.format === 'autre' ? ' selected' : '') + '>Autre format</option></select></div>' + (o.format === 'autre' ? f('Prix de ce format (€)', 'prixTaille', 'number') : '')
+        : f('Dimensions', 'dimensions', 'text')) +
+      (print ? nf('impression', 'Coût d\'impression du tirage (€)', 'coutImpression', 'number', 'Total payé à l\'imprimeur') + f('Taille du tirage (ex.)', 'quantite', 'number') : '') +
+      (meth === 'taille' ? nf('livraison', 'Coût d\'envoi (€)', 'livraison', 'number') : '') +
+      RGc.custom.map(function(c){ return '<div class="field"><label>' + esc(c.label) + (c.type === 'pct' ? ' (% du coût)' : ' (€)') + '</label><input data-x="' + c.id + '" type="number" min="0" step="0.01" value="' + esc((o.extras||{})[c.id] || 0) + '"></div>'; }).join('') +
+      (meth === 'cout' ? f('Marge visée (%)', 'margeCible', 'number') : '') +
+      '</div>' + (on(K,'atelier') ? '<label class="radio-option" style="margin-top:14px"><input type="checkbox" data-f="inclureAtelier"' + (o.inclureAtelier ? ' checked' : '') + '> ' + esc(lbl(K,'atelier','Inclure une quote-part des frais d\'atelier')) + '</label>' : '') +
+      '</div><div class="res">' + resHTML(o) + '</div></div>' + (o.vente ? saleHTML(o) : '') + '</div>';
+  }
+  function renderOeuvres(){
+    ensureState();
+    var el = elViewOeuvres;
+    el.innerHTML =
+      '<h2>' + esc(catName(currentCat)) + '</h2><p class="sub">Matériaux, temps de travail, commission et frais d\'atelier : le prix conseillé se calcule pour chaque fiche.</p>' +
+      '<div class="toolbar"><button class="new-btn" style="width:auto" id="new-item">+ ' + (currentCat === 'print' ? 'Nouveau tirage' : currentCat === 'unique' ? 'Nouvelle toile' : 'Nouvelle fiche') + '</button>' + (isBuiltin(currentCat) ? '' : '<button class="icon-btn" id="cat-rename">Renommer la catégorie</button><button class="icon-btn danger" id="cat-del">Supprimer la catégorie</button>') + '</div>' +
+      '';
+    var open = oeuvreOpen && catItems().filter(function(o){ return o.id === oeuvreOpen; })[0];
+    if(open){
+      el.innerHTML = '<button class="back-btn" id="g-back">← ' + esc(catName(currentCat)) + ' : toutes les fiches</button><div id="oeuvre-list">' + oeuvreCard(open) + '</div>';
+    } else {
+      oeuvreOpen = null;
+      var nb = catItems().length, nv = catItems().filter(function(o){ return o.vente; }).length;
+      el.innerHTML = '<h2>' + esc(catName(currentCat)) + '</h2><p class="sub">' + (nb ? nb + ' fiche' + (nb > 1 ? 's' : '') + ' · ' + (nb - nv) + ' disponible' + (nb - nv > 1 ? 's' : '') + ' · ' + nv + ' vendue' + (nv > 1 ? 's' : '') + '. Touchez une fiche pour l\'ouvrir.' : 'Créez une première fiche : son prix se calcule tout seul.') + '</p>' +
+        '<div class="g-tools"><input class="g-search" id="g-search" type="search" placeholder="Rechercher un titre, une taille…" value="' + esc(oeuvreQ) + '"><div class="chips">' +
+        [['tous','Tout'],['dispo','Disponibles'],['vendus','Vendues']].map(function(c){ return '<button data-gf="' + c[0] + '" class="' + (oeuvreFilter === c[0] ? 'on' : '') + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+        (isBuiltin(currentCat) ? '' : '<button class="icon-btn" id="cat-rename">Renommer la catégorie</button><button class="icon-btn danger" id="cat-del">Supprimer la catégorie</button>') + '</div>' +
+        '<div class="gallery" id="gallery"></div>';
+      renderGallery();
+    }
+    refreshFF(); loadOeuvreImgs();
+  }
+  function loadOeuvreImgs(){
+    Array.prototype.forEach.call(elViewOeuvres.querySelectorAll('[data-oimg] img'), function(im){
+      var box = im.parentNode;
+      dbDo('readonly', function(s){ return s.get('img:' + box.dataset.oimg); }).then(function(b){
+        if(b) im.src = URL.createObjectURL(b); else box.innerHTML = '<span class="hint">Image introuvable</span>';
+      }).catch(function(){});
+    });
+  }
+  function refreshFF(){
+    var a = document.getElementById('ff-mois'), b = document.getElementById('ff-piece');
+    if(a) a.textContent = fmtEUR(fraisFixesMensuels());
+    if(b) b.textContent = fmtEUR(quotePart());
+  }
+  function refreshAllRes(){
+    Array.prototype.forEach.call(elViewOeuvres.querySelectorAll('.card[data-id]'), function(c){
+      var o = state.oeuvres.filter(function(x){ return x.id === c.dataset.id; })[0];
+      if(o) c.querySelector('.res').innerHTML = resHTML(o);
+    });
+  }
+  elViewOeuvres.addEventListener('input', function(e){
+    var t = e.target;
+    if(t.id === 'g-search'){ oeuvreQ = t.value; renderGallery(); return; }
+    if(t.id === 'pieces-mois'){ state.settings.piecesParMois = t.value; saveState(); refreshFF(); refreshAllRes(); return; }
+    var card = t.closest('.card[data-id]'); if(!card) return;
+    var o = state.oeuvres.filter(function(x){ return x.id === card.dataset.id; })[0]; if(!o) return;
+    if(t.dataset.f && t.dataset.f !== 'type'){ o[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value; }
+    else if(t.dataset.m){ o.materiaux[+t.dataset.i][t.dataset.m] = t.value; }
+    else if(t.dataset.x){ o.extras = o.extras || {}; o.extras[t.dataset.x] = t.value; }
+    else if(t.dataset.v){ o.vente[t.dataset.v] = t.value; }
+    else if(t.dataset.vf){ o.vente.frais[+t.dataset.vi][t.dataset.vf] = t.value; }
+    else return;
+    saveState();
+    card.querySelector('.res').innerHTML = resHTML(o);
+    var vr = card.querySelector('.vres'); if(vr) vr.innerHTML = venteResHTML(o);
+  });
+  elViewOeuvres.addEventListener('change', function(e){
+    var t = e.target;
+    if(t.dataset.f === 'type'){
+      var o = state.oeuvres.filter(function(x){ return x.id === t.closest('.card').dataset.id; })[0];
+      if(o){ o.type = t.value; saveState(); renderOeuvres(); }
+    } else if(t.dataset.f === 'format'){ renderOeuvres(); }
+    else if(t.hasAttribute('data-imgfile') && t.files[0]){
+      var cd = t.closest('.card[data-id]'), oi = state.oeuvres.filter(function(x){ return x.id === cd.dataset.id; })[0];
+      if(oi) compress(t.files[0]).then(function(b){
+        return dbDo('readwrite', function(s){ return s.put(b, 'img:' + oi.id); });
+      }).then(function(){ oi.image = true; saveState(); renderOeuvres(); }).catch(function(){ alert('Image impossible à enregistrer.'); });
+    }
+  });
+  elViewOeuvres.addEventListener('click', function(e){
+    var t = e.target;
+    var qs = t.closest && t.closest('[data-quicksell]');
+    if(qs){ var oq = state.oeuvres.filter(function(x){ return x.id === qs.dataset.quicksell; })[0]; if(oq){ quickSell(oq); renderGallery(); } return; }
+    if(t.closest && t.closest('#new-item')){ t = document.getElementById('new-item'); }
+    var gc = t.closest && t.closest('[data-open]');
+    if(gc){ oeuvreOpen = gc.dataset.open; renderOeuvres(); window.scrollTo(0,0); return; }
+    if(t.id === 'g-back'){ oeuvreOpen = null; renderOeuvres(); return; }
+    if(t.dataset && t.dataset.gf){ oeuvreFilter = t.dataset.gf; renderOeuvres(); return; }
+    if(t.id === 'new-item'){
+      var nw = newOeuvre(currentCat === 'print' ? 'print' : 'unique', currentCat); state.oeuvres.unshift(nw); oeuvreOpen = nw.id; saveState(); renderOeuvres(); window.scrollTo(0,0); return;
+    }
+    if(t.id === 'cat-rename'){
+      var kc = state.catsOeuvres.filter(function(x){ return x.id === currentCat; })[0], nn = prompt('Nouveau nom de la catégorie', kc.nom);
+      if(nn && nn.trim()){ kc.nom = nn.trim(); saveState(); switchTab(); } return;
+    }
+    if(t.id === 'cat-del'){
+      var cnt = catItems().length;
+      if(confirm('Supprimer cette catégorie' + (cnt ? ' et ses ' + cnt + ' fiche(s)' : '') + ' ?')){
+        var cid = currentCat;
+        state.oeuvres = state.oeuvres.filter(function(x){ return x.cat !== cid; });
+        state.catsOeuvres = state.catsOeuvres.filter(function(x){ return x.id !== cid; });
+        currentCat = 'unique'; saveState(); switchTab();
+      } return;
+    }
+    var card = t.closest('.card[data-id]'); if(!card) return;
+    var o2 = state.oeuvres.filter(function(x){ return x.id === card.dataset.id; })[0]; if(!o2) return;
+    if(t.hasAttribute('data-thpick')){ thPick(o2); return; }
+    if(t.hasAttribute('data-thsend')){ thSendOeuvre(o2); return; }
+    if(t.hasAttribute('data-addm')){ o2.materiaux.push({nom:'', cout:0}); saveState(); renderOeuvres(); }
+    else if(t.hasAttribute('data-cert')){ openCert(o2); }
+    else if(t.hasAttribute('data-sell')){
+      var rr = computeOeuvre(o2);
+      o2.vente = { date: todayISO(), prix: rr.prix ? rr.prix.toFixed(2) : '', frais: [], note: '' }; saveState(); renderOeuvres(); celebrerVente(num(o2.vente.prix));
+    }
+    else if(t.hasAttribute('data-unsell')){ if(confirm('Remettre cette œuvre en vente ? Les frais saisis seront effacés.')){ delete o2.vente; saveState(); renderOeuvres(); } }
+    else if(t.dataset.vadd !== undefined){ o2.vente.frais.push({nom: t.dataset.vadd, cout: 0}); saveState(); renderOeuvres(); }
+    else if(t.hasAttribute('data-vrm')){ o2.vente.frais.splice(+t.dataset.vrm, 1); saveState(); renderOeuvres(); }
+    else if(t.hasAttribute('data-rmimg')){ o2.image = false; dbDo('readwrite', function(s){ return s.delete('img:' + o2.id); }).catch(function(){}); saveState(); renderOeuvres(); }
+    else if(t.hasAttribute('data-rm')){ o2.materiaux.splice(+t.dataset.rm, 1); saveState(); renderOeuvres(); }
+    else if(t.hasAttribute('data-del')){
+      if(confirm('Supprimer « ' + (o2.nom || 'cette œuvre') + ' » ?')){ state.oeuvres = state.oeuvres.filter(function(x){ return x.id !== o2.id; }); dbDo('readwrite', function(s){ return s.delete('img:' + o2.id); }).catch(function(){}); saveState(); renderOeuvres(); }
+    }
+  });
+
+  /* ---------------- photos de tickets (IndexedDB) ---------------- */
+  /* ---------------- liens avec Thalie ----------------
+     Les photos de l'Atelier (Side Business) sont dans la base de fichiers de Thalie : on peut en reprendre une
+     pour une œuvre, et envoyer la photo d'une œuvre dans l'Atelier pour préparer un post. */
+  function thMedia(){ try{ var l = JSON.parse(localStorage.getItem(TH.pre + 'thalie.media') || '[]'); return (Array.isArray(l) ? l : []).filter(function(m){ return m && m.type === 'image' && m.fileId; }); }catch(e){ return []; } }
+  function thFiles(mode, fn){
+    return new Promise(function(res, rej){
+      var r = indexedDB.open(TH.db, 1);
+      r.onupgradeneeded = function(){ r.result.createObjectStore('files'); };
+      r.onsuccess = function(){ var db = r.result, tx = db.transaction('files', mode), q = fn(tx.objectStore('files'));
+        tx.oncomplete = function(){ db.close(); res(q && q.result); }; tx.onerror = tx.onabort = function(){ db.close(); rej(tx.error); }; };
+      r.onerror = function(){ rej(r.error); };
+    });
+  }
+  function thPick(o){
+    var L = thMedia(), urls = [];
+    var ov = document.createElement('div'); ov.className = 'th-pick';
+    ov.innerHTML = '<div class="th-sheet"><div class="th-top"><h3>Choisir une photo de ton Atelier</h3><button class="icon-btn" data-x>Fermer</button></div><div class="th-grid"></div></div>';
+    document.body.appendChild(ov);
+    function close(){ urls.forEach(function(u){ URL.revokeObjectURL(u); }); ov.remove(); }
+    ov.addEventListener('click', function(e){ if(e.target === ov || e.target.hasAttribute('data-x')) close(); });
+    var g = ov.querySelector('.th-grid');
+    if(!L.length){ g.innerHTML = '<p class="hint">Aucune photo dans ton Atelier pour l\'instant. Ajoute-en depuis le Side Business (bouton « Déposer »).</p>'; return; }
+    L.forEach(function(m){
+      var b = document.createElement('button'), im = document.createElement('img'), s = document.createElement('span');
+      s.textContent = m.title || 'Sans titre'; im.alt = ''; b.appendChild(im); b.appendChild(s); g.appendChild(b);
+      thFiles('readonly', function(st){ return st.get(m.fileId); }).then(function(f){
+        if(!f){ b.disabled = true; s.textContent += ' (absente de ce navigateur)'; return; }
+        var u = URL.createObjectURL(f); urls.push(u); im.src = u;
+        b.onclick = function(){
+          compress(f).then(function(c){ return dbDo('readwrite', function(st){ return st.put(c, 'img:' + o.id); }); }).then(function(){
+            o.image = true; o.thMedia = m.fileId; if(!o.nom && m.title) o.nom = m.title; saveState(); close(); renderOeuvres();
+          }).catch(function(){ alert('Cette photo n\'a pas pu être reprise.'); });
+        };
+      }).catch(function(){ b.disabled = true; });
+    });
+  }
+  function thSendOeuvre(o){
+    dbDo('readonly', function(s){ return s.get('img:' + o.id); }).then(function(b){
+      if(!b){ alert('Ajoute d\'abord une image à cette œuvre.'); return; }
+      var id = 'm_' + Date.now() + '_cat', box = 'sceno.outbox.' + (TH.pre || 'principal'), out = [];
+      try{ out = JSON.parse(localStorage.getItem(box) || '[]'); }catch(e){}
+      var r = computeOeuvre(o), bits = [catName(o.cat)];
+      if(o.dimensions) bits.push(o.dimensions); else if(num(o.longueur) && num(o.largeur)) bits.push(num(o.longueur) + ' × ' + num(o.largeur) + ' cm');
+      bits.push(o.vente ? 'vendue' : 'prix : ' + fmtEUR(r.prix));
+      return thFiles('readwrite', function(st){ return st.put(new File([b], 'oeuvre.jpg', { type: b.type || 'image/jpeg' }), id); }).then(function(){
+        out.push({ fileId: id, title: o.nom || 'Œuvre du Catalogue', notes: bits.join(' · ') + (o.description ? '\n' + o.description : ''), tags: ['catalogue'], mime: b.type || 'image/jpeg', addedAt: todayISO() });
+        localStorage.setItem(box, JSON.stringify(out));
+        o.thSent = true; saveState(); renderOeuvres();
+        alert('« ' + (o.nom || 'Cette œuvre') + ' » est dans ton Atelier : tu la retrouveras dans le Side Business.');
+      });
+    }).catch(function(){ alert('L\'envoi dans l\'Atelier n\'a pas abouti (stockage plein ?).'); });
+  }
+
+  function dbOpen(){
+    return new Promise(function(res, rej){
+      var r = indexedDB.open('atelier-tickets', 1);
+      r.onupgradeneeded = function(){ r.result.createObjectStore('p'); };
+      r.onsuccess = function(){ res(r.result); };
+      r.onerror = function(){ rej(r.error); };
+    });
+  }
+  function dbDo(mode, fn){
+    return dbOpen().then(function(db){
+      return new Promise(function(res, rej){
+        var t = db.transaction('p', mode), req = fn(t.objectStore('p'));
+        t.oncomplete = function(){ res(req && req.result); };
+        t.onerror = function(){ rej(t.error); };
+      });
+    });
+  }
+  function compress(file){
+    return new Promise(function(res, rej){
+      var img = new Image(), u = URL.createObjectURL(file);
+      img.onload = function(){
+        var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        var cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height); cx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u);
+        c.toBlob(function(b){ res(b); }, 'image/jpeg', 0.8);
+      };
+      img.onerror = rej; img.src = u;
+    });
+  }
+  function loadOCR(){
+    return window.Tesseract ? Promise.resolve() : new Promise(function(res, rej){
+      var s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      s.onload = res; s.onerror = rej; document.head.appendChild(s);
+    });
+  }
+  function parseTicket(t){
+    var out = {}, lines = t.split(/\n/).map(function(s){ return s.trim(); }).filter(Boolean);
+    var m = t.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})\b/);
+    if(m){
+      var y = m[3].length === 2 ? '20' + m[3] : m[3], mo = +m[2], d = +m[1];
+      if(mo >= 1 && mo <= 12 && d >= 1 && d <= 31) out.date = y + '-' + ('0'+mo).slice(-2) + '-' + ('0'+d).slice(-2);
+    }
+    function amts(s){ return (s.match(/\d+[.,]\d{2}(?!\d)/g) || []).map(function(x){ return parseFloat(x.replace(',', '.')); }); }
+    var tot = null;
+    lines.forEach(function(l){
+      if(/total|à payer|a payer|montant/i.test(l) && !/tva|sous/i.test(l)){ var a = amts(l); if(a.length) tot = a[a.length-1]; }
+    });
+    if(tot === null){ var all = amts(t); if(all.length) tot = Math.max.apply(null, all); }
+    if(tot !== null) out.montant = tot.toFixed(2);
+    var first = lines.filter(function(l){ return /[A-Za-zÀ-ÿ]{3,}/.test(l); })[0];
+    if(first) out.fournisseur = first.slice(0, 40);
+    return out;
+  }
+
+  /* ---------------- dépenses ---------------- */
+  function startDraft(file){
+    draft = { id: genId(), date: todayISO(), fournisseur: '', montant: '', categorie: CATS[0], usage: 'Général', note: '', blob: null };
+    renderDepenses();
+    if(!file) return;
+    var st = document.getElementById('ocr-status');
+    compress(file).then(function(b){
+      draft.blob = b;
+      var img = document.getElementById('dep-prev'); if(img){ img.src = URL.createObjectURL(b); img.style.display = 'block'; }
+      st.textContent = 'Lecture du ticket en cours… (la première fois, quelques secondes)';
+      return loadOCR().then(function(){ return window.Tesseract.recognize(b, 'fra'); });
+    }).then(function(r){
+      var p = parseTicket(r.data.text || ''), found = [];
+      Object.keys(p).forEach(function(k){
+        draft[k] = p[k]; found.push(k);
+        var inp = document.querySelector('[data-d="' + k + '"]'); if(inp) inp.value = p[k];
+      });
+      st.textContent = found.length ? 'Ticket lu : vérifiez la date, le montant et le fournisseur avant d\'enregistrer.' : 'Le ticket n\'a pas pu être lu : remplissez les champs à la main, la photo sera conservée.';
+    }).catch(function(){
+      if(st) st.textContent = 'Lecture automatique indisponible (connexion nécessaire) : remplissez les champs à la main, la photo sera conservée.';
+    });
+  }
+  function draftHTML(){
+    if(!draft) return '';
+    return '<div class="card" id="dep-form"><div class="field-grid">' +
+      '<div class="field"><label>Date</label><input type="date" data-d="date" value="' + esc(draft.date) + '"></div>' +
+      '<div class="field"><label>Fournisseur</label><input type="text" data-d="fournisseur" value="' + esc(draft.fournisseur) + '"></div>' +
+      '<div class="field"><label>Montant TTC (€)</label><input type="number" min="0" step="0.01" data-d="montant" value="' + esc(draft.montant) + '"></div>' +
+      '<div class="field"><label>Catégorie</label><select data-d="categorie">' + opts(CATS, draft.categorie) + '</select></div>' +
+      '<div class="field"><label>Sert à</label><select data-d="usage">' + opts(USAGES, draft.usage) + '</select></div>' +
+      '<div class="field"><label>Note</label><input type="text" data-d="note" value="' + esc(draft.note) + '"></div></div>' +
+      '<p class="hint" id="ocr-status" style="margin:12px 0 0"></p><img id="dep-prev" alt="Ticket" style="display:none">' +
+      '<div class="toolbar" style="margin-top:14px"><button class="new-btn" style="width:auto" id="dep-save">Enregistrer</button><button class="icon-btn" id="dep-cancel">Annuler</button></div></div>';
+  }
+  function renderDepenses(){
+    ensureState();
+    var years = {}; state.depenses.forEach(function(d){ if(d.date) years[d.date.slice(0,4)] = 1; });
+    var yl = Object.keys(years).sort().reverse();
+    if(!depYear || (yl.length && yl.indexOf(depYear) < 0)) depYear = yl[0] || String(new Date().getFullYear());
+    var list = state.depenses.filter(function(d){ return (d.date||'').slice(0,4) === depYear; });
+    var months = {};
+    list.forEach(function(d){ var k = d.date.slice(5,7); (months[k] = months[k] || []).push(d); });
+    var tot = 0, byCat = {}, byUse = {};
+    var rows = Object.keys(months).sort().reverse().map(function(k){
+      var arr = months[k].sort(function(a,b){ return a.date < b.date ? 1 : -1; });
+      var mt = arr.reduce(function(s,d){ return s + num(d.montant); }, 0); tot += mt;
+      var name = new Date(+depYear, +k - 1, 1).toLocaleDateString('fr-FR', {month:'long'});
+      var u = {}; USAGES.forEach(function(x){ u[x] = 0; });
+      arr.forEach(function(d){ u[d.usage] = (u[d.usage]||0) + num(d.montant); byCat[d.categorie] = (byCat[d.categorie]||0) + num(d.montant); byUse[d.usage] = (byUse[d.usage]||0) + num(d.montant); });
+      var items = arr.map(function(d){
+        return '<tr><td>' + d.date.slice(8,10) + '/' + k + '</td><td>' + esc(d.fournisseur || '—') + (d.note ? ' <span class="hint">· ' + esc(d.note) + '</span>' : '') + '</td><td class="hint">' + esc(d.categorie) + ' · ' + esc(d.usage) + '</td><td class="num">' + fmtEUR(num(d.montant)) + '</td><td class="num">' + (d.photo ? '<button class="icon-btn" data-view="' + d.id + '">Ticket</button> ' : '') + '<button class="rm-btn" data-deldep="' + d.id + '" title="Supprimer">✕</button></td></tr>';
+      }).join('');
+      return '<details class="month"' + (rows0(k) ? ' open' : '') + '><summary><span style="text-transform:capitalize">' + name + '</span><span class="num">' + fmtEUR(mt) + '</span></summary><div class="wrap-scroll"><table class="overview-table"><tbody>' + items + '</tbody></table></div><p class="hint" style="margin:8px 0 0">' + USAGES.filter(function(x){ return u[x] > 0; }).map(function(x){ return x + ' : ' + fmtEUR(u[x]); }).join(' · ') + '</p></details>';
+    });
+    function rows0(k){ return k === Object.keys(months).sort().reverse()[0]; }
+    var catTxt = Object.keys(byCat).sort(function(a,b){ return byCat[b] - byCat[a]; }).map(function(c){ return '<div class="line"><span>' + esc(c) + '</span><span>' + fmtEUR(byCat[c]) + '</span></div>'; }).join('');
+    var useTxt = USAGES.filter(function(x){ return byUse[x]; }).map(function(c){ return '<div class="line"><span>' + esc(c) + '</span><span>' + fmtEUR(byUse[c]) + '</span></div>'; }).join('');
+    var yearSel = '<select id="dep-year">' + opts(yl.length ? yl : [depYear], depYear) + '</select>';
+    elViewDepenses.innerHTML =
+      '<h2>Dépenses de l\'atelier</h2><p class="sub">Photographiez un ticket : la date, le montant et le fournisseur sont proposés, puis classés par mois et par année.</p>' +
+      '<div class="toolbar"><label class="new-btn" style="width:auto;cursor:pointer">📷 Photographier un ticket<input type="file" accept="image/*" capture="environment" id="dep-file" hidden></label><button class="icon-btn" id="dep-manual">+ Saisir à la main</button><span style="margin-left:auto">' + yearSel + '</span></div>' +
+      draftHTML() +
+      (list.length ? '<div class="stats"><div class="tag small"><div class="label">Total ' + depYear + '</div><div class="price">' + fmtEUR(tot) + '</div><div class="cost-detail">' + catTxt + '</div></div>' +
+        '<div class="tag small"><div class="label">Par usage</div><div class="cost-detail" style="border:0;margin:0;padding:0;font-size:13.5px;color:var(--ink-dim)">' + useTxt + '</div></div></div>' + rows.join('')
+        : '<p class="overview-empty">Aucune dépense en ' + depYear + '. Ajoutez un premier ticket.</p>') +
+      '<div class="toolbar" style="margin-top:34px"><button class="icon-btn" id="exp-data">Exporter une sauvegarde</button><label class="icon-btn" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json" id="imp-data" hidden></label></div>' +
+      '<p class="hint">La sauvegarde contient les prix, œuvres et dépenses ; les photos de tickets restent dans ce navigateur.</p>';
+    if(draft && draft.blob){ var im = document.getElementById('dep-prev'); if(im){ im.src = URL.createObjectURL(draft.blob); im.style.display = 'block'; } }
+  }
+  elViewDepenses.addEventListener('input', function(e){
+    var k = e.target.dataset.d; if(draft && k) draft[k] = e.target.value;
+  });
+  elViewDepenses.addEventListener('change', function(e){
+    var t = e.target;
+    if(t.id === 'dep-year'){ depYear = t.value; renderDepenses(); }
+    else if(t.id === 'dep-file' && t.files[0]){ startDraft(t.files[0]); }
+    else if(t.id === 'imp-data' && t.files[0]){
+      var fr = new FileReader();
+      fr.onload = function(){
+        try{
+          var obj = JSON.parse(fr.result);
+          if(!obj || !obj.settings) throw new Error('format');
+          if(!confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')) return;
+          state = obj; ensureState(); saveState(); renderStrip(); switchTab();
+        }catch(err){ alert('Ce fichier n\'est pas une sauvegarde valide.'); }
+      };
+      fr.readAsText(t.files[0]);
+    }
+  });
+  elViewDepenses.addEventListener('click', function(e){
+    var t = e.target;
+    if(t.id === 'dep-manual'){ startDraft(null); }
+    else if(t.id === 'dep-cancel'){ draft = null; renderDepenses(); }
+    else if(t.id === 'dep-save'){
+      if(!draft.date || !num(draft.montant)){ alert('Indiquez au moins la date et le montant.'); return; }
+      state.depenses.push({ id: draft.id, date: draft.date, fournisseur: draft.fournisseur, montant: draft.montant, categorie: draft.categorie, usage: draft.usage, note: draft.note, photo: !!draft.blob });
+      var b = draft.blob, id = draft.id; depYear = draft.date.slice(0,4); draft = null;
+      saveState(); if(b) dbDo('readwrite', function(s){ return s.put(b, id); }).catch(function(){});
+      renderDepenses();
+    }
+    else if(t.dataset.view){
+      dbDo('readonly', function(s){ return s.get(t.dataset.view); }).then(function(b){
+        if(!b) return alert('Photo introuvable sur cet appareil.');
+        var ov = document.createElement('div'); ov.className = 'lightbox'; ov.innerHTML = '<img>';
+        ov.firstChild.src = URL.createObjectURL(b); ov.addEventListener('click', function(){ ov.remove(); });
+        document.body.appendChild(ov);
+      });
+    }
+    else if(t.dataset.deldep){
+      if(!confirm('Supprimer cette dépense ?')) return;
+      state.depenses = state.depenses.filter(function(d){ return d.id !== t.dataset.deldep; });
+      saveState(); dbDo('readwrite', function(s){ return s.delete(t.dataset.deldep); }).catch(function(){});
+      renderDepenses();
+    }
+    else if(t.id === 'exp-data'){
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state)], {type:'application/json'}));
+      a.download = 'atelier-sauvegarde-' + todayISO() + '.json'; a.click();
+    }
+  });
+
+  var elViewReglages = document.getElementById('view-reglages');
+  /* ---------------- réglages par objet vendu ---------------- */
+  var NOT_OEUVRE = [['materiaux','Matériaux'],['impression','Impression (tirages)'],['livraison','Coût d\'envoi'],['atelier','Quote-part des frais d\'atelier']];
+  var NOT_GOODIES = [['perles','Composition en perles'],['fournitures','Fermoir & fournitures'],['filassemblage','Fil & assemblage'],['emballage','Emballage & livraison'],['stock','Stock']];
+  var DEFMETH = { unique:'cote', print:'taille' };
+  var DEFOFF = { cote:{temps:1, impression:1, atelier:1, commission:1}, taille:{materiaux:1, temps:1, atelier:1, commission:1, support:1, emballage:1}, cout:{} };
+  var regKey = null;
+  function reglesFor(key){
+    if(!state.reglages) state.reglages = {};
+    var r = state.reglages[key] || (state.reglages[key] = {});
+    if(!r.off) r.off = {}; if(!r.labels) r.labels = {}; if(!r.custom) r.custom = [];
+    if(!r.formats) r.formats = [{id:'a5', nom:'A5 (15 × 21 cm)', prix:0},{id:'a4', nom:'A4 (21 × 30 cm)', prix:0},{id:'a3', nom:'A3 (30 × 42 cm)', prix:0},{id:'a2', nom:'A2 (42 × 60 cm)', prix:0}];
+    if(r.coef === undefined) r.coef = 0;
+    if(r.methode === undefined){ r.methode = DEFMETH[key] || 'cout'; if(!Object.keys(r.off).length) Object.keys(DEFOFF[r.methode] || {}).forEach(function(k){ r.off[k] = true; }); }
+    return r;
+  }
+  function on(key, id){ return !reglesFor(key).off[id]; }
+  function lbl(key, id, def){ return reglesFor(key).labels[id] || def; }
+  function extrasCost(vals, custom, base){
+    vals = vals || {};
+    return custom.reduce(function(s,c){ var v = num(vals[c.id]); return s + (c.type === 'pct' ? base * v / 100 : v); }, 0);
+  }
+  function regChoices(){
+    return topCats().filter(function(k){ return k.id !== 'goodies'; }).map(function(k){ return {key:k.id, nom:k.nom, goodies:false}; })
+      .concat(state.goodiesCats.map(function(g){ return {key:'g:' + g.id, nom:'Goodies · ' + g.nom, goodies:true}; }));
+  }
+  function renderReglages(){
+    ensureState();
+    var ch = regChoices();
+    if(!ch.some(function(c){ return c.key === regKey; })) regKey = 'g:' + state.goodiesCatId;
+    var cur = ch.filter(function(c){ return c.key === regKey; })[0], R = reglesFor(regKey), s = state.settings;
+    var nots = cur.goodies ? NOT_GOODIES : NOT_OEUVRE.filter(function(n){ return n[0] !== 'livraison' || R.methode === 'taille'; });
+    function gf(label, k, step){ return '<div class="field"><label>' + label + '</label><input type="number" min="0" step="' + step + '" data-g="' + k + '" value="' + esc(s[k]) + '"></div>'; }
+    var rows = nots.map(function(n){
+      return '<div class="nrow"><input type="checkbox" data-on="' + n[0] + '"' + (R.off[n[0]] ? '' : ' checked') + '><span>' + esc(n[1]) + '</span><input type="text" data-l="' + n[0] + '" placeholder="Renommer…" value="' + esc(R.labels[n[0]] || '') + '"></div>';
+    }).join('');
+    var cust = R.custom.map(function(c, i){
+      return '<div class="nrow cust"><button class="rm-btn" data-rmc="' + i + '" title="Supprimer">✕</button><input type="text" data-cl="' + i + '" value="' + esc(c.label) + '"><select data-ct="' + i + '"><option value="eur"' + (c.type === 'pct' ? '' : ' selected') + '>Montant fixe (€)</option><option value="pct"' + (c.type === 'pct' ? ' selected' : '') + '>% du coût de revient</option></select></div>';
+    }).join('');
+    var cc = state.cert;
+    function cf(label, k){ return '<div class="field"><label>' + label + '</label><input type="text" data-c="' + k + '" value="' + esc(cc[k]) + '"></div>'; }
+    var certCard = '<div class="card"><h4>Modèle de certificat d\'authenticité</h4><div class="field-grid">' + cf('Nom de l\'artiste', 'artiste') + cf('Titre du certificat', 'titre') + cf('Lieu de signature', 'lieu') + cf('Préfixe de numérotation', 'prefixe') + '</div>' +
+      '<div class="field" style="margin-top:14px"><label>Texte (toiles et pièces uniques)</label><textarea data-c="texte" rows="3">' + esc(cc.texte) + '</textarea></div>' +
+      '<div class="field" style="margin-top:14px"><label>Texte (prints)</label><textarea data-c="textePrint" rows="3">' + esc(cc.textePrint) + '</textarea><span class="hint">Mots remplaçables : {artiste} {titre} {annee} {technique} {dimensions} {acheteur} {exemplaire} {date}</span></div>' +
+      '<div class="field" style="margin-top:14px"><label>Mentions en bas de page (contact, site, SIRET…)</label><input type="text" data-c="mentions" value="' + esc(cc.mentions) + '"></div>' +
+      '<div class="toolbar" style="margin-top:14px"><div class="oimg" id="sig-prev" style="width:200px;height:80px"><span class="hint">Pas de signature</span></div><label class="icon-btn" style="cursor:pointer">Ajouter ma signature (image)<input type="file" accept="image/*" id="sig-file" hidden></label><button class="icon-btn danger" id="sig-rm">Retirer</button></div></div>';
+    var methCard = cur.goodies ? '' :
+      '<div class="card"><h4>Méthode de calcul</h4><div class="field" style="max-width:520px"><select data-meth="1">' +
+      '<option value="cote"' + (R.methode === 'cote' ? ' selected' : '') + '>Cote de l\'artiste : (longueur + largeur) × coefficient + matériel</option>' +
+      '<option value="taille"' + (R.methode === 'taille' ? ' selected' : '') + '>Taille + impression + envoi</option>' +
+      '<option value="cout"' + (R.methode === 'cout' ? ' selected' : '') + '>Coût de revient + marge</option></select></div>' +
+      (R.methode === 'cote' ? '<div class="field" style="margin-top:14px;max-width:340px"><label>Coefficient par défaut : cote de l\'artiste (€ par cm)</label><input type="number" min="0" step="0.01" data-coef="1" value="' + esc(R.coef) + '"><span class="hint">Modifiable pour chaque œuvre.</span></div>' : '') +
+      (R.methode === 'taille' ? '<h4 style="margin:16px 0 6px">Prix selon la taille</h4>' + R.formats.map(function(x, i){ return '<div class="nrow"><button class="rm-btn" data-rmf="' + i + '" title="Supprimer">✕</button><input type="text" data-fn="' + i + '" value="' + esc(x.nom) + '"><input type="number" min="0" step="0.01" data-fp="' + i + '" value="' + esc(x.prix) + '"></div>'; }).join('') + '<button class="add-row-btn" id="fmt-add">+ Ajouter un format</button>' : '') + '</div>';
+    elViewReglages.innerHTML =
+      '<h2>Réglages</h2><p class="sub">Choisissez comment le prix se calcule pour chaque objet vendu.</p>' +
+      '<div class="card"><h4>Réglages généraux</h4><div class="field-grid">' + gf('Taux horaire (€ / h)', 'tauxHoraire', '0.5') + gf('Marge par défaut (%)', 'margeDefaut', '1') + gf('Prix de l\'argile (€ / kg)', 'prixArgileKg', '0.01') + gf('Pièces produites par mois (pour la quote-part d\'atelier)', 'piecesParMois', '1') +
+      '<div class="field"><label>Arrondi du prix</label><select data-g="harmoMode"><option value="demi"' + (s.harmoMode === 'euro' ? '' : ' selected') + '>Au 0,50 € près</option><option value="euro"' + (s.harmoMode === 'euro' ? ' selected' : '') + '>À l\'euro rond</option></select></div></div></div>' +
+      certCard + '<h4 style="margin:0 0 10px;color:var(--ink-dim)">Notions de calcul par objet vendu</h4>' +
+      '<div class="chips">' + ch.map(function(c){ return '<button class="chip' + (c.key === regKey ? ' active' : '') + '" data-key="' + esc(c.key) + '">' + esc(c.nom) + '</button>'; }).join('') + '</div>' +
+      methCard + '<div class="card"><p class="hint" style="margin:0 0 8px">Décochez ce qui ne concerne pas « ' + esc(cur.nom) + ' » : la notion disparaît de la fiche et du calcul. La marge reste toujours appliquée.</p>' + rows + '</div>' +
+      '<div class="card"><h4>Notions ajoutées</h4>' + (cust || '<p class="hint" style="margin:0 0 8px">Aucune pour l\'instant (exemple : droits d\'auteur, frais de salon, certificat).</p>') + '<button class="add-row-btn" id="rg-add">+ Ajouter une notion</button></div>' +
+      '<div class="toolbar" style="margin-top:30px"><button class="icon-btn danger" id="reset-all">Réinitialiser toutes les données</button></div>';
+    loadSigPreview();
+  }
+  elViewReglages.addEventListener('input', function(e){
+    var t = e.target, R = reglesFor(regKey || 'x');
+    if(t.dataset.c){ state.cert[t.dataset.c] = t.value; saveState(); return; }
+    if(t.dataset.meth){ R.methode = t.value; saveState(); renderReglages(); return; }
+    if(t.dataset.coef){ R.coef = t.value; saveState(); return; }
+    if(t.dataset.fn){ R.formats[+t.dataset.fn].nom = t.value; saveState(); return; }
+    if(t.dataset.fp){ R.formats[+t.dataset.fp].prix = t.value; saveState(); return; }
+    if(t.dataset.g){ state.settings[t.dataset.g] = t.value; saveState(); renderStrip(); }
+    else if(t.dataset.on){ R.off[t.dataset.on] = !t.checked; saveState(); }
+    else if(t.dataset.l){ var v = t.value.trim(); if(v) R.labels[t.dataset.l] = v; else delete R.labels[t.dataset.l]; saveState(); }
+    else if(t.dataset.cl){ R.custom[+t.dataset.cl].label = t.value; saveState(); }
+    else if(t.dataset.ct){ R.custom[+t.dataset.ct].type = t.value; saveState(); }
+  });
+  elViewReglages.addEventListener('click', function(e){
+    var t = e.target, R = reglesFor(regKey || 'x');
+    if(t.dataset.key){ regKey = t.dataset.key; renderReglages(); }
+    else if(t.id === 'sig-rm'){ dbDo('readwrite', function(s){ return s.delete('sig'); }).then(function(){ renderReglages(); }).catch(function(){}); }
+    else if(t.id === 'reset-all'){
+      if(!confirm('Réinitialiser toutes les données (perles, goodies, œuvres, dépenses et réglages) ? Cette action est définitive.')) return;
+      state = defaultState(); state.perles = defaultPerleSet(); ensureState(); saveState();
+      dbDo('readwrite', function(s){ return s.clear(); }).catch(function(){});
+      switchTab();
+    }
+    else if(t.id === 'fmt-add'){ R.formats.push({id:genId(), nom:'Nouveau format', prix:0}); saveState(); renderReglages(); }
+    else if(t.dataset.rmf){ R.formats.splice(+t.dataset.rmf, 1); saveState(); renderReglages(); }
+    else if(t.id === 'rg-add'){ R.custom.push({id:genId(), label:'Nouvelle notion', type:'eur'}); saveState(); renderReglages(); }
+    else if(t.dataset.rmc){ R.custom.splice(+t.dataset.rmc, 1); saveState(); renderReglages(); }
+  });
+
+  elViewReglages.addEventListener('change', function(e){
+    var t = e.target;
+    if(t.id === 'sig-file' && t.files[0]){
+      compress(t.files[0]).then(function(b){ return dbDo('readwrite', function(s){ return s.put(b, 'sig'); }); })
+        .then(function(){ renderReglages(); }).catch(function(){ alert('Image impossible à enregistrer.'); });
+    }
+  });
+
+  /* ---------------- navigation : catégories + outils ---------------- */
+  var TOOLS = [['accueil','Accueil'],['stock','Stock'],['ventes','Ventes'],['depenses','Dépenses'],['overview','Chiffres'],['reglages','Réglages']];
+  var currentCat = 'goodies';
+  function isBuiltin(c){ return c === 'unique' || c === 'print'; }
+  function topCats(){ return [{id:'unique',nom:'Toile'},{id:'print',nom:'Print'},{id:'goodies',nom:'Goodies'}].concat(state.catsOeuvres); }
+  function catName(id){ var k = topCats().filter(function(x){ return x.id === id; })[0]; return k ? k.nom : 'Catégorie'; }
+  function catItems(){ return state.oeuvres.filter(function(o){ return o.cat === currentCat; }); }
+  function catModeles(){ return state.modeles.filter(function(m){ return m.cat === state.goodiesCatId; }); }
+  function curGoodies(){ return state.goodiesCats.filter(function(g){ return g.id === state.goodiesCatId; })[0]; }
+  function mk(parent, txt, cls, fn, title){
+    var b = document.createElement('button'); b.textContent = txt; b.className = cls || ''; if(title) b.title = title; b.onclick = fn; parent.appendChild(b); return b;
+  }
+
+  var ICO = {
+    accueil:'<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+    unique:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+    print:'<path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+    goodies:'<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>',
+    autre:'<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
+    plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+    stock:'<path d="m7.5 4.3 9 5.1"/><path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+    ventes:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+    depenses:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',
+    overview:'<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+    reglages:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>',
+    modeles:'<path d="M12.8 2.2a2 2 0 0 0-1.6 0L2.6 6.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0l8.6-3.9a1 1 0 0 0 0-1.8Z"/><path d="m22 17.6-9.2 4.2a2 2 0 0 1-1.6 0L2 17.6"/><path d="m22 12.6-9.2 4.2a2 2 0 0 1-1.6 0L2 12.6"/>',
+    perles:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>'
+  };
+  function navBtn(parent, ico, label, on, fn, title, cls){
+    var b = document.createElement('button');
+    b.className = 'nav-it' + (on ? ' on' : '') + (cls ? ' ' + cls : '');
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICO[ico] || ICO.autre) + '</svg>' + (label ? '<span></span>' : '');
+    if(label) b.querySelector('span').textContent = label;
+    if(title) b.title = title; if(on) b.setAttribute('aria-current', 'page');
+    b.onclick = fn; parent.appendChild(b); return b;
+  }
+  function renderNav(){
+    if(!topCats().some(function(k){ return k.id === currentCat; })) currentCat = 'unique';
+    var c = document.getElementById('nav-cats'), t = document.getElementById('nav-tools'), h = document.getElementById('nav-home');
+    var inCat = currentTab === 'oeuvres' || currentTab === 'fiche' || currentTab === 'catalogue';
+    c.innerHTML = ''; t.innerHTML = ''; h.innerHTML = '';
+    navBtn(h, 'accueil', 'Accueil', currentTab === 'accueil', function(){ currentTab = 'accueil'; switchTab(); });
+    var PLUR = { unique:'Toiles', print:'Prints', goodies:'Goodies' };
+    topCats().forEach(function(k){
+      navBtn(c, ICO[k.id] ? k.id : 'autre', PLUR[k.id] || k.nom, inCat && currentCat === k.id, function(){
+        currentCat = k.id;
+        currentTab = k.id === 'goodies' ? (currentTab === 'catalogue' ? 'catalogue' : 'fiche') : 'oeuvres';
+        switchTab();
+      });
+    });
+    navBtn(c, 'plus', '', false, function(){
+      var n = prompt('Nom de la nouvelle catégorie (ex. Dessin, Carte postale…)');
+      if(n && n.trim()){ var k = {id:genId(), nom:n.trim()}; state.catsOeuvres.push(k); saveState(); currentCat = k.id; currentTab = 'oeuvres'; switchTab(); }
+    }, 'Ajouter une catégorie de produits', 'add');
+    TOOLS.forEach(function(k){ if(k[0] === 'accueil') return; navBtn(t, k[0], k[1], currentTab === k[0] || (k[0] === 'overview' && currentTab === 'ratios'), function(){ currentTab = k[0]; switchTab(); }); });
+    /* sur téléphone, le menu défile : on garde l'onglet actif en vue */
+    var onB = document.querySelector('.nav-bar .nav-it.on'), bar = document.querySelector('.nav-bar');
+    if(onB && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, onB.offsetLeft - bar.clientWidth / 2 + onB.offsetWidth / 2);
+  }
+  function renderGoodiesNav(){
+    var el = document.getElementById('goodies-nav');
+    var show = currentCat === 'goodies' && (currentTab === 'fiche' || currentTab === 'catalogue');
+    el.style.display = show ? 'flex' : 'none';
+    if(!show) return;
+    el.innerHTML = '<span class="sub-cap">Collections</span>';
+    state.goodiesCats.forEach(function(g){
+      mk(el, g.nom, 'chip' + (g.id === state.goodiesCatId ? ' active' : ''), function(){
+        state.goodiesCatId = g.id;
+        var first = state.modeles.filter(function(m){ return m.cat === g.id; })[0];
+        state.selectedId = first ? first.id : null; saveState(); switchTab();
+      });
+    });
+    mk(el, '+', 'chip', function(){
+      var n = prompt('Nom de la nouvelle catégorie de goodies (ex. Porte-clés, Boucles d\'oreilles…)');
+      if(n && n.trim()){ var g = {id:genId(), nom:n.trim()}; state.goodiesCats.push(g); state.goodiesCatId = g.id; state.selectedId = null; saveState(); switchTab(); }
+    }, 'Ajouter une catégorie de goodies');
+    mk(el, '✎', 'icon-btn', function(){
+      var g = curGoodies(), n = prompt('Nouveau nom de la catégorie', g.nom);
+      if(n && n.trim()){ g.nom = n.trim(); saveState(); switchTab(); }
+    }, 'Renommer cette catégorie');
+    if(state.goodiesCats.length > 1) mk(el, '✕', 'icon-btn danger', function(){
+      var g = curGoodies(), n = catModeles().length;
+      if(!confirm('Supprimer la catégorie « ' + g.nom + ' »' + (n ? ' et ses ' + n + ' modèle(s)' : '') + ' ?')) return;
+      state.modeles = state.modeles.filter(function(m){ return m.cat !== g.id; });
+      state.goodiesCats = state.goodiesCats.filter(function(x){ return x.id !== g.id; });
+      state.goodiesCatId = state.goodiesCats[0].id; state.selectedId = null; saveState(); switchTab();
+    }, 'Supprimer cette catégorie');
+    var sp = document.createElement('span'); sp.className = 'spacer'; el.appendChild(sp);
+    var seg = document.createElement('div'); seg.className = 'nav-items'; el.appendChild(seg);
+    [['fiche','modeles','Mes modèles','Composer et chiffrer tes goodies'],['catalogue','perles','Mes perles','Le matériel de base : perles, argile, temps']].forEach(function(k){
+      navBtn(seg, k[1], k[2], currentTab === k[0], function(){ currentTab = k[0]; switchTab(); }, k[3]);
+    });
+  }
+
+
+  /* =========================================================
+     PHOTOS DE CHAQUE PRODUIT, GALERIE ET ACCUEIL
+     ========================================================= */
+  var thumbCache = {};
+  function imgKey(id){ return 'img:' + id; }
+  function fillImg(im, id){
+    if(thumbCache[id]){ im.src = thumbCache[id]; return; }
+    dbDo('readonly', function(s){ return s.get(imgKey(id)); }).then(function(b){
+      if(b){ thumbCache[id] = URL.createObjectURL(b); im.src = thumbCache[id]; } else { im.remove(); }
+    }).catch(function(){});
+  }
+  function loadThumbs(root){ Array.prototype.forEach.call((root || document).querySelectorAll('img[data-th]:not([data-ld])'), function(im){ im.setAttribute('data-ld', '1'); fillImg(im, im.dataset.th); }); }
+  /* toute vignette ajoutée à la page se remplit toute seule */
+  new MutationObserver(function(){ loadThumbs(document); }).observe(document.body, { childList:true, subtree:true });
+  function thumbHTML(obj, emoji){ return '<span class="thumb">' + (obj && obj.image ? '<img alt="" data-th="' + obj.id + '">' : (emoji || '◌')) + '</span>'; }
+  /* Une case photo : un toucher pour photographier ou choisir une image. */
+  function photoBoxHTML(kind, obj){
+    return '<label class="ph-box' + (obj.image ? ' has' : '') + '" title="Photo du produit">' +
+      (obj.image ? '<img alt="" data-th="' + obj.id + '"><span class="ph-edit">Changer</span>' : '<span><span class="ph-ico">📷</span>Ajouter une photo</span>') +
+      '<input type="file" accept="image/*" hidden data-photo="' + kind + ':' + obj.id + '"></label>';
+  }
+  function findObj(kind, id){
+    var list = kind === 'm' ? state.modeles : kind === 'p' ? state.perles : state.oeuvres;
+    return list.filter(function(x){ return x.id === id; })[0];
+  }
+  document.addEventListener('change', function(e){
+    var t = e.target; if(!t.dataset || !t.dataset.photo || !t.files || !t.files[0]) return;
+    var parts = t.dataset.photo.split(':'), kind = parts[0], id = parts.slice(1).join(':'), o = findObj(kind, id); if(!o) return;
+    compress(t.files[0]).then(function(b){ return dbDo('readwrite', function(s){ return s.put(b, imgKey(id)); }); }).then(function(){
+      if(thumbCache[id]){ URL.revokeObjectURL(thumbCache[id]); delete thumbCache[id]; }
+      o.image = true; saveState(); toast('Photo ajoutée 📸'); switchTab();
+    }).catch(function(){ alert('Cette image n\'a pas pu être enregistrée.'); });
+  }, true);
+
+  function toast(msg, party){
+    var el = document.getElementById('cat-toast');
+    if(!el){ el = document.createElement('div'); el.id = 'cat-toast'; el.className = 'toast'; document.body.appendChild(el); }
+    el.textContent = msg; el.classList.add('on');
+    clearTimeout(el._t); el._t = setTimeout(function(){ el.classList.remove('on'); }, 2600);
+    if(party && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)){
+      var cols = ['#EE6A4E','#FBD85D','#BDE8D6','#D9CCF7','#F9CDA8','#C7D9F5'];
+      for(var i = 0; i < 36; i++){
+        var c = document.createElement('i'); c.className = 'confetti';
+        c.style.left = (Math.random() * 100) + 'vw'; c.style.background = cols[i % cols.length];
+        c.style.animationDelay = (Math.random() * .4) + 's'; c.style.animationDuration = (1.2 + Math.random() * .9) + 's';
+        document.body.appendChild(c); setTimeout(function(x){ return function(){ x.remove(); }; }(c), 2600);
+      }
+    }
+  }
+  function moisCourant(){ return todayISO().slice(0,7); }
+  function ventesDuMois(){ var k = moisCourant(); return allVentes().filter(function(v){ return (v.date || '').slice(0,7) === k; }); }
+  function celebrerVente(montant){
+    var tot = ventesDuMois().reduce(function(s,v){ return s + v.ca; }, 0);
+    toast('🎉 Vendu ! ' + fmtEUR(montant) + ' · ' + fmtEUR(tot) + ' ce mois-ci', true);
+  }
+
+  /* ---------- galerie des œuvres (toiles, prints, autres catégories) ---------- */
+  var oeuvreOpen = null, oeuvreFilter = 'tous', oeuvreQ = '';
+  function oeuvrePrix(o){ return o.vente ? num(o.vente.prix) : computeOeuvre(o).prix; }
+  function oeuvreDims(o){ return o.dimensions || (num(o.longueur) && num(o.largeur) ? num(o.longueur) + ' × ' + num(o.largeur) + ' cm' : ''); }
+  function galleryItems(){
+    var q = oeuvreQ.trim().toLowerCase();
+    return catItems().filter(function(o){
+      if(oeuvreFilter === 'dispo' && o.vente) return false;
+      if(oeuvreFilter === 'vendus' && !o.vente) return false;
+      return !q || ((o.nom || '') + ' ' + (o.description || '') + ' ' + oeuvreDims(o)).toLowerCase().indexOf(q) > -1;
+    });
+  }
+  function galleryCardHTML(o){
+    return '<div class="g-card" data-open="' + o.id + '" role="button" tabindex="0">' +
+      '<div class="g-img">' + (o.image ? '<img alt="" data-th="' + o.id + '">' : '<span class="ph-ico">🖼️</span>Pas encore de photo') + '</div>' +
+      '<span class="g-badge' + (o.vente ? ' sold' : '') + '">' + (o.vente ? 'Vendue' : o.type === 'print' ? num(o.quantite) + ' ex.' : 'Disponible') + '</span>' +
+      (o.vente ? '' : '<button class="g-quick" data-quicksell="' + o.id + '" title="Enregistrer la vente au prix conseillé">Vendu ✓</button>') +
+      '<div class="g-body"><div class="g-name">' + esc(o.nom || 'Sans titre') + '</div><div class="g-meta">' + esc(oeuvreDims(o) || catName(o.cat)) + '</div><div class="g-price">' + fmtEUR(oeuvrePrix(o)) + '</div></div></div>';
+  }
+  function renderGallery(){
+    var g = document.getElementById('gallery'); if(!g) return;
+    var L = galleryItems(), label = currentCat === 'print' ? 'Nouveau tirage' : currentCat === 'unique' ? 'Nouvelle toile' : 'Nouvelle fiche';
+    g.innerHTML = '<button class="g-card g-new" id="new-item"><span class="ph-ico">＋</span>' + label + '</button>' + L.map(galleryCardHTML).join('');
+    if(!L.length && catItems().length) g.insertAdjacentHTML('beforeend', '<p class="hint" style="grid-column:1/-1">Aucune fiche ne correspond.</p>');
+    loadThumbs(g);
+  }
+
+  /* ---------- accueil du Catalogue ---------- */
+  var elViewAccueil = document.getElementById('view-accueil');
+  function renderAccueil(){
+    ensureState();
+    var mk2 = moisCourant(), annee = mk2.slice(0,4);
+    var vm = ventesDuMois(), caM = vm.reduce(function(s,v){ return s + v.ca; }, 0), netM = vm.reduce(function(s,v){ return s + v.net; }, 0);
+    var depM = state.depenses.filter(function(d){ return (d.date || '').slice(0,7) === mk2; }).reduce(function(s,d){ return s + num(d.montant); }, 0);
+    var caA = allVentes().filter(function(v){ return (v.date || '').slice(0,4) === annee; }).reduce(function(s,v){ return s + v.ca; }, 0);
+    var dispo = state.oeuvres.filter(function(o){ return !o.vente; });
+    var valeur = dispo.reduce(function(s,o){ return s + (o.type === 'print' ? 0 : oeuvrePrix(o)); }, 0);
+    var stockG = state.modeles.reduce(function(s,m){ return s + num(m.stockQte); }, 0);
+    var bas = state.modeles.filter(function(m){ return num(m.stockQte) <= 2; });
+    var mois = new Date().toLocaleDateString('fr-FR', { month:'long' });
+    function tile(l, v, sub){ return '<div class="k-tile"><div class="k-l">' + l + '</div><div class="k-v">' + v + '</div>' + (sub ? '<div class="k-s">' + sub + '</div>' : '') + '</div>'; }
+    function q(id, ico, bg, label){ return '<button class="q-btn" data-q="' + id + '"><span class="q-i" style="background:' + bg + '">' + ico + '</span>' + label + '</button>'; }
+    var alertes = bas.map(function(m){
+      return '<div class="a-row">' + thumbHTML(m, '🧿') + '<div class="a-t"><b>' + esc(m.nom || 'Sans nom') + '</b><small>' + (num(m.stockQte) <= 0 ? 'Rupture de stock : à refabriquer' : 'Plus que ' + num(m.stockQte) + ' en stock') + '</small></div><div class="step"><button data-stk="' + m.id + '" data-d="-1">−</button><b>' + num(m.stockQte) + '</b><button data-stk="' + m.id + '" data-d="1">+</button></div></div>';
+    }).join('');
+    var recents = state.oeuvres.slice(0, 6);
+    elViewAccueil.innerHTML =
+      '<h2>Bonjour 👋</h2><p class="sub">Ton atelier en un coup d\'œil, et les gestes les plus courants à portée de main.</p>' +
+      '<div class="k-grid">' +
+        tile('Ventes de ' + mois, fmtEUR(caM), vm.length + ' vente' + (vm.length > 1 ? 's' : '') + ' · bénéfice ' + fmtEUR(netM)) +
+        tile('Dépenses de ' + mois, fmtEUR(depM), 'classées dans Dépenses') +
+        tile('Ventes ' + annee, fmtEUR(caA), 'toutes catégories') +
+        tile('Pièces disponibles', dispo.length, valeur ? 'valeur ' + fmtEUR(valeur) : '') +
+        tile('Goodies en stock', stockG, bas.length ? bas.length + ' à refabriquer' : 'stock correct') +
+      '</div>' +
+      '<div class="q-grid">' +
+        q('toile', '🖼️', 'var(--surface-3)', 'Nouvelle toile') + q('print', '🗞️', 'var(--surface-3)', 'Nouveau tirage') + q('goodie', '🧿', 'var(--surface-3)', 'Nouveau goodie') +
+        q('vente', '💶', 'var(--surface-3)', 'Vente de goodies') + q('ticket', '🧾', 'var(--surface-3)', 'Photographier un ticket') +
+      '</div>' +
+      (alertes ? '<h4 style="margin:0 0 10px">À refabriquer</h4><div class="a-list">' + alertes + '</div>' : '') +
+      (recents.length ? '<h4 style="margin:0 0 10px">Tes dernières pièces</h4><div class="gallery">' + recents.map(galleryCardHTML).join('') + '</div>' : '');
+    loadThumbs(elViewAccueil);
+  }
+  function quickSell(o){
+    var rr = computeOeuvre(o);
+    o.vente = { date: todayISO(), prix: rr.prix ? rr.prix.toFixed(2) : '', frais: [], note: '' };
+    saveState(); celebrerVente(num(o.vente.prix));
+  }
+  function stepStock(id, d){
+    var m = state.modeles.filter(function(x){ return x.id === id; })[0]; if(!m) return;
+    m.stockQte = Math.max(0, num(m.stockQte) + d); saveState(); switchTab();
+  }
+  elViewAccueil.addEventListener('click', function(e){
+    var t = e.target.closest('button, .g-card'); if(!t) return;
+    if(t.dataset.stk){ stepStock(t.dataset.stk, +t.dataset.d); return; }
+    if(t.dataset.quicksell){ e.stopPropagation(); var o = state.oeuvres.filter(function(x){ return x.id === t.dataset.quicksell; })[0]; if(o){ quickSell(o); renderAccueil(); } return; }
+    if(t.dataset.open){ var o2 = state.oeuvres.filter(function(x){ return x.id === t.dataset.open; })[0]; if(o2){ currentCat = o2.cat; oeuvreOpen = o2.id; currentTab = 'oeuvres'; switchTab(); window.scrollTo(0,0); } return; }
+    var k = t.dataset.q; if(!k) return;
+    if(k === 'toile' || k === 'print'){ var n = newOeuvre(k === 'print' ? 'print' : 'unique', k === 'print' ? 'print' : 'unique'); state.oeuvres.unshift(n); saveState(); currentCat = n.cat; oeuvreOpen = n.id; currentTab = 'oeuvres'; switchTab(); }
+    else if(k === 'goodie'){ currentCat = 'goodies'; currentTab = 'fiche'; switchTab(); createModel(); }
+    else if(k === 'vente'){ currentTab = 'ventes'; switchTab(); var vb = elViewVentes.querySelector('[data-vg="open"]'); if(vb) vb.click(); }
+    else if(k === 'ticket'){ currentTab = 'depenses'; switchTab(); var tb = document.getElementById('dep-file'); if(tb) tb.click(); }
+  });
+
+  function switchTab(){
+    ensureState();
+    var views = { accueil:[elViewAccueil,'block'], catalogue:[elViewCatalogue,'grid'], fiche:[elViewFiche,'grid'], overview:[elViewOverview,'block'], stock:[elViewStock,'block'], ratios:[elViewRatios,'block'], oeuvres:[elViewOeuvres,'block'], reglages:[elViewReglages,'block'], ventes:[elViewVentes,'block'], depenses:[elViewDepenses,'block'] };
+    Object.keys(views).forEach(function(k){ views[k][0].style.display = currentTab === k ? views[k][1] : 'none'; });
+    if(currentTab === 'overview') elViewRatios.style.display = 'block';
+    document.querySelector('main.body').classList.toggle('stack', currentTab === 'overview');
+    renderNav(); renderGoodiesNav();
+    if(currentTab === 'accueil'){ renderAccueil(); }
+    else if(currentTab === 'catalogue'){ renderPerleSidebar(); renderPerleFiche(); }
+    else if(currentTab === 'fiche'){ renderSidebar(); renderFiche(); }
+    else if(currentTab === 'overview'){ renderOverview(); renderRatios(); }
+    else if(currentTab === 'stock'){ renderStock(); }
+    else if(currentTab === 'oeuvres'){ renderOeuvres(); }
+    else if(currentTab === 'depenses'){ renderDepenses(); }
+    else if(currentTab === 'reglages'){ renderReglages(); }
+    else if(currentTab === 'ventes'){ renderVentes(); }
+    else { renderRatios(); }
+  }
+  elBtnNewModel.addEventListener('click', createModel);
+  elBtnNewPerle.addEventListener('click', createPerle);
+
+
+  renderStrip();
+  if(state.modeles.length && !state.selectedId) state.selectedId = state.modeles[0].id;
+  if(state.perles.length && !state.selectedPerleId) state.selectedPerleId = state.perles[0].id;
+  switchTab();
+})();
+</script>
+</body>
+</html>

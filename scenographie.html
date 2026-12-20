@@ -786,6 +786,18 @@ async function thPickOpen(){const g=$('thGrid');thUrls.splice(0).forEach(u=>URL.
   im.src=url;b.onclick=()=>{const src=new Image();src.crossOrigin='anonymous';src.onload=()=>{$('thPick').classList.remove('on');
    scanAsk(src,u=>useImg(u,(im2,u2)=>{const it=addArt(mkTex(im2),im2.width/im2.height,70,u2);it.thTitle=m.title||''}))};
    src.onerror=()=>note('Cette image n’a pas pu être ouverte (lien externe protégé). Télécharge-la puis utilise « Ajouter une œuvre ».');src.src=url}}}
+/* Les œuvres du Catalogue (avec image) s'accrochent à leur taille réelle. */
+function thCatImg(id){return new Promise((res,rej)=>{const r=indexedDB.open('atelier-tickets',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');
+ r.onsuccess=()=>{const db=r.result,tx=db.transaction('p','readonly'),q=tx.objectStore('p').get('img:'+id);tx.oncomplete=()=>{db.close();res(q.result)};tx.onerror=tx.onabort=()=>{db.close();rej(tx.error)}};r.onerror=()=>rej(r.error)})}
+async function thCatOpen(){const c=thGet('catalogue'),L=((c&&c.oeuvres)||[]).filter(o=>o&&o.image);if(!L.length)return;const g=$('thGrid');
+ if(!thImgs().length){g.innerHTML='';$('thPickN').textContent=''}
+ const h=document.createElement('p');h.className='n';h.style.gridColumn='1/-1';h.style.margin='8px 0 0';h.textContent='Depuis ton Catalogue : accrochées à leur taille réelle';g.append(h);
+ for(const o of L){const b=document.createElement('button'),im=document.createElement('img'),t=document.createElement('span');
+  const A=parseFloat(o.longueur)||0,B=parseFloat(o.largeur)||0;t.textContent=(o.nom||'Sans titre')+(A&&B?` · ${A} × ${B} cm`:'')+(o.vente?' · vendue':'');im.alt='';b.append(im,t);g.append(b);
+  let url=null;try{const f=await thCatImg(o.id);if(f){url=URL.createObjectURL(f);thUrls.push(url)}}catch(e){}
+  if(!url){b.disabled=true;t.textContent+=' (image absente de ce navigateur)';continue}
+  im.src=url;b.onclick=()=>{const src=new Image();src.onload=()=>{$('thPick').classList.remove('on');
+   scanAsk(src,u=>useImg(u,(im2,u2)=>{const asp=im2.width/im2.height,w=A&&B?(asp>=1?Math.max(A,B):Math.min(A,B)):70;const it=addArt(mkTex(im2),asp,w,u2);it.thTitle=o.nom||''}))};src.src=url}}}
 async function thSend(list,quiet){const box='sceno.outbox.'+(TH.pre||'principal');let out=[];try{out=JSON.parse(localStorage.getItem(box)||'[]')}catch(e){}
  const d=new Date(),iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;let n=0;
  for(const [i,e] of list.entries()){if(e.sent)continue;try{const blob=await (await fetch(e.url)).blob(),id='m_'+Date.now()+'_sc'+i;
@@ -801,7 +813,7 @@ async function thGalLoad(){const L=(thGet('media')||[]).filter(m=>m&&m.fileId&&(
   gal.push(e);const im=document.createElement('img');im.src=url;im.alt=m.title||'Photo';im.onclick=()=>showOv(e);$('gal').append(im);$('galBar').hidden=false}catch(err){}}}
 if(TH.on){$('back').hidden=false;$('thOpen').hidden=false;setTimeout(thGalLoad,0);
  if(document.documentElement.style.getPropertyValue('--bg'))$('theme').hidden=true;
- $('thOpen').onclick=thPickOpen;$('thPickX').onclick=()=>$('thPick').classList.remove('on');
+ $('thOpen').onclick=()=>thPickOpen().then(thCatOpen).catch(()=>{});$('thPickX').onclick=()=>$('thPick').classList.remove('on');
  $('thPick').addEventListener('click',e=>{if(e.target.id=='thPick')$('thPick').classList.remove('on')});
  $('thSendAll').onclick=()=>thSend(gal);$('thSend1').onclick=()=>{const e=gal.find(x=>x.url==$('ovi').src);if(e)thSend([e])}}
 $('reScan').onclick=()=>{const it=sel;if(!it||it.type!='art')return;const im=it.tex.image;scanAsk(im,url=>useImg(url,(im2,u)=>{

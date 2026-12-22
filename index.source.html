@@ -88,6 +88,8 @@ const CalendarDays = makeIcon('CalendarDays', 'Calendar');
 const Landmark = makeIcon('Landmark');
 const Settings = makeIcon('Settings');
 const User = makeIcon('User');
+const BookOpen = makeIcon('BookOpen');
+const UserRound = makeIcon('UserRound', 'User');
 const Upload = makeIcon('Upload');
 const Download = makeIcon('Download');
 const Trash2 = makeIcon('Trash2', 'Trash');
@@ -229,7 +231,7 @@ const DEFAULT_PROFILE = {
 };
 const IMAGE_KEYS = ['avatar', 'logo', 'cover', 'hero', 'bg'];
 const START_TABS = [
-  ['dashboard', 'Aujourd’hui'], ['studio', 'Atelier'], ['templates', 'Modèles'],
+  ['dashboard', 'Aujourd’hui'], ['studio', 'Atelier'], ['templates', 'Modèles de textes'],
   ['agenda', 'Agenda'], ['contacts', 'Réseau'], ['opencalls', 'Open calls']
 ];
 
@@ -548,7 +550,7 @@ function ImgBtn({ label, icon: I, onPick, maxSide, keepAlpha, notify }) {
   );
 }
 
-function ProfileView({ notify }) {
+function ProfileView({ notify, go, bs }) {
   const { profile, setProfile, images, setImage } = React.useContext(UiContext);
   const mobile = useMedia('(max-width: 820px)');
   const [openP, setOpenP] = useState(false);
@@ -595,6 +597,8 @@ function ProfileView({ notify }) {
         </>}
       </section>
 
+      <div className="st-col">
+      {go && <ProfilStatutCard go={go} bs={bs} />}
       <section className="wd-card" style={{ gap: 14 }}>
         {mobile ? <button type="button" className="st-fold" onClick={() => setOpenS(!openS)} aria-expanded={openS}><span className="wd-h2" style={{ fontSize: 16 }}>Mon studio & mon accueil</span>{openS ? <ChevronUp className="w-4 h-4 opacity-60" /> : <ChevronDown className="w-4 h-4 opacity-60" />}</button> : <h3 className="wd-h2" style={{ fontSize: 16 }}>Mon studio & mon accueil</h3>}
         {(!mobile || openS) && <>
@@ -611,7 +615,26 @@ function ProfileView({ notify }) {
         <p className="text-xs text-stone-400">Tout est enregistré automatiquement.</p>
         </>}
       </section>
+      </div>
     </div>
+  );
+}
+
+// Résumé de « Ma situation » (artiste-auteur) dans le Profil, avec un accès direct aux questions.
+function ProfilStatutCard({ go, bs }) {
+  const n = statutFilledCount(bs), total = LDH_QUESTIONS.length;
+  const chips = statutChips();
+  return (
+    <section className="wd-card" style={{ gap: 12 }}>
+      <h3 className="wd-h2" style={{ fontSize: 16 }}><BookOpen className="w-4 h-4" />Ma situation d’artiste-auteur</h3>
+      {n === 0
+        ? <p className="text-xs" style={{ color: 'var(--t5)', margin: 0 }}>Réponds à {total} questions rapides : Thalie te montre ensuite les dates et les démarches qui te concernent.</p>
+        : <>
+            {chips.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{chips.map(c => <span key={c} className="wd-pill">{c}</span>)}</div>}
+            <p className="text-xs" style={{ color: 'var(--t5)', margin: 0 }}>{n >= total ? 'Tout est rempli.' : `${n} réponse${n > 1 ? 's' : ''} sur ${total}.`}</p>
+          </>}
+      <button type="button" className={`wd-btn ${n === 0 ? 'wd-coralbtn' : ''}`} style={{ alignSelf: 'flex-start' }} onClick={() => go('situation')}>{n === 0 ? 'Commencer' : 'Voir et modifier'}</button>
+    </section>
   );
 }
 
@@ -707,7 +730,7 @@ function SettingsView({ notify }) {
           <Toggle checked={settings.showTimer} onChange={(v) => setSettings({ showTimer: v })} label="Minuteur « Session flash »" hint="Le widget minuteur du tableau de bord." />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-          <Field label="Page d’ouverture">{sel(settings.startTab, (v) => setSettings({ startTab: v }), START_TABS, 'Page d’ouverture')}</Field>
+          <Field label="Page d’ouverture du Side Business">{sel(settings.startTab, (v) => setSettings({ startTab: v }), START_TABS, 'Page d’ouverture')}</Field>
           <Field label="Durée du minuteur">{sel(String(settings.timerMinutes), (v) => setSettings({ timerMinutes: Number(v) }), [10, 15, 20, 25, 30, 45, 60].map(n => [String(n), `${n} minutes`]), 'Durée du minuteur')}</Field>
           <Field label="Durée des notifications">{sel(String(settings.toastSeconds), (v) => setSettings({ toastSeconds: Number(v) }), [[2, '2 secondes'], [3, '3 secondes'], [5, '5 secondes'], [8, '8 secondes']].map(([n, l]) => [String(n), l]), 'Durée des notifications')}</Field>
           <Field label="Rappel de sauvegarde" hint="Te prévient si tu n’as pas téléchargé de sauvegarde complète (.zip) depuis…">{sel(String(settings.backupReminderDays), (v) => setSettings({ backupReminderDays: Number(v) }), [['14', '14 jours'], ['30', '30 jours'], ['60', '60 jours'], ['0', 'Jamais']], 'Rappel de sauvegarde')}</Field>
@@ -1446,7 +1469,7 @@ const SPACES = () => [
   ['catalogue', 'Catalogue', PriceTag, 'Œuvres, stock, prix, ventes et dépenses', 'var(--p-butter)']
 ];
 const spaceOf = (id) => SPACES().find(x => x[0] === id) || SPACES()[0];
-const spaceLabel = (id) => spaceOf(id)[1];
+const spaceLabel = (id) => (id === 'accueil' ? 'Menu' : id === 'profil' ? 'Profil et réglages' : spaceOf(id)[1]);
 
 function SpaceMenu({ open, onClose, space, onPick, profile, images }) {
   useEffect(() => {
@@ -1461,8 +1484,10 @@ function SpaceMenu({ open, onClose, space, onPick, profile, images }) {
       <div className="tl-scrim" onClick={onClose} />
       <aside className="sp-menu" role="dialog" aria-label="Choisir un espace">
         <div className="sp-head">
-          <img className="sp-logo" src="logo-thalie.png" alt="" />
-          <div style={{ minWidth: 0 }}><b className="font-serif">THALIE</b><small>{profile.studioName || DEFAULT_STUDIO_NAME}</small></div>
+          <button className={`sp-home ${space === 'accueil' ? 'on' : ''}`} aria-current={space === 'accueil' ? 'page' : undefined} onClick={() => { onClose(); onPick('accueil'); }} aria-label="Accueil de Thalie" title="Accueil de Thalie">
+            <img className="sp-logo" src="logo-thalie.png" alt="" />
+            <span style={{ minWidth: 0 }}><b className="font-serif">THALIE</b><small><Home className="w-3 h-3" />Accueil</small></span>
+          </button>
           <button className="wd-ib wd-sp" onClick={onClose} aria-label="Fermer le menu"><XIcon className="w-4 h-4" /></button>
         </div>
         <div className="sp-lab">Mes espaces</div>
@@ -1485,7 +1510,7 @@ function SpaceHeader({ space, onMenu, nav, extra, isDark, onToggleDark, onNotif,
       <header className="tl-top">
         <div className="tl-brand2" onClick={onMenu} role="button" tabIndex={0} aria-label="Ouvrir le menu des espaces" title="Changer d’espace" onKeyDown={(e) => { if (e.key === 'Enter') onMenu(); }}>
           <span className="tl-ib sp-burger" aria-hidden="true"><MenuIcon className="w-4 h-4" /></span>
-          {(() => { const [, , I, , bg] = spaceOf(space); return <span className="sp-cur" style={{ background: bg }} aria-hidden="true"><I className="w-4 h-4" /></span>; })()}
+          {space !== 'accueil' && space !== 'profil' && (() => { const [, , I, , bg] = spaceOf(space); return <span className="sp-cur" style={{ background: bg }} aria-hidden="true"><I className="w-4 h-4" /></span>; })()}
           <span className="sp-name font-serif">{spaceLabel(space)}</span>
         </div>
         {nav}
@@ -1507,12 +1532,73 @@ function SpaceHeader({ space, onMenu, nav, extra, isDark, onToggleDark, onNotif,
   );
 }
 
+// --- L'ACCUEIL DE THALIE : la page d'ouverture. ---
+// Même habillage que le tableau de bord : cartes en verre (wd-card), carte corail et pastels.
+// De haut en bas : le logo, la fiche profil et les alertes, les applications, puis leurs actions rapides.
+// Un espace ajouté à SPACES apparaît tout seul dans les applications ; ses actions se règlent dans App (homeActions).
+function ThalieHome({ profile, images, notifs, openNotif, onNotifGo, onOpen, onProfile, stats, actions }) {
+  const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const alerts = [].concat(...notifs.groups.map(g => g.items.map(i => ({ ...i, label: g.label }))));
+  const shown = alerts.slice(0, 3);
+  const studio = profile.studioName && profile.studioName !== DEFAULT_STUDIO_NAME ? profile.studioName : '';
+  const place = [studio, profile.location].filter(Boolean).join(' · ');
+  return (
+    <div className="hm">
+      <div className="hm-hello">
+        <span className="hm-logo"><img src="logo-thalie.png" alt="Thalie" /></span>
+        <h1>Bonjour, {profile.name || 'Artiste'}</h1>
+        <small>{date.charAt(0).toUpperCase() + date.slice(1)}</small>
+      </div>
+      <div className="hm-duo">
+        <section className="wd-card wd-prof hm-prof" aria-label="Mon profil">
+          <button className="wd-pill hm-edit" onClick={onProfile}><PenLine className="w-3.5 h-3.5" />Modifier</button>
+          <div className="wd-ringwrap">
+            <div className="wd-ring hm-ring"><Avatar src={images.avatar} name={profile.name} size={80} /></div>
+            <span className="wd-lvl">{profile.role || 'Artiste'}</span>
+          </div>
+          {place && <div><small>{place}</small></div>}
+          <div className="wd-mini3">{stats.map(([I, n, label, bg]) => <div key={label}><span className="wd-ic" style={bg ? { background: bg } : undefined}><I className="w-4 h-4" /></span><b>{n}</b><small>{label}</small></div>)}</div>
+        </section>
+        <section className="wd-coral hm-alerts" aria-label="Mes alertes">
+          <h2 className="wd-coral-h">Mes alertes{alerts.length > 0 && <button className="wd-pill wd-light wd-sp" onClick={openNotif}>{alerts.length > shown.length ? `Voir les ${alerts.length}` : 'Voir tout'}<ArrowRight className="w-3.5 h-3.5" /></button>}</h2>
+          <div className="hm-list">
+            {shown.map(a => (
+              <button key={a.id} className="hm-alert" onClick={() => onNotifGo(a.tab)}>
+                <span className="wd-ic"><a.Icon className="w-4 h-4" /></span>
+                <span style={{ minWidth: 0 }}><b>{a.title}</b><small>{a.label} · {a.sub}</small></span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ))}
+            {shown.length === 0 && <div className="hm-alert"><span className="wd-ic"><Check className="w-4 h-4" /></span><span><b>Tout est à jour</b><small>Aucun retard et aucune échéance proche.</small></span></div>}
+          </div>
+        </section>
+      </div>
+      <nav className="hm-apps" aria-label="Mes applications">
+        {SPACES().map(([id, label, I, , bg]) => (
+          <button key={id} className={`hm-app a-${id}`} onClick={() => onOpen(id)}><span style={{ '--c': bg }}><I /></span><b>{label}</b></button>
+        ))}
+      </nav>
+      <section aria-labelledby="hm-qa">
+        <h2 id="hm-qa" className="hm-title">Actions rapides</h2>
+        <div className="hm-grid">
+          {SPACES().filter(x => (actions[x[0]] || []).length > 0).map(([id, label, SI, , bg]) => (
+            <div key={id} className="wd-card" style={{ '--c': bg }}>
+              <h3 className="wd-h"><SI className="w-4 h-4" />{label}</h3>
+              <div className="hm-acts">{actions[id].map(([AI, text, fn]) => <button key={text} className="wd-act hm-act" onClick={fn}><span className="wd-ic"><AI className="w-4 h-4" /></span><b>{text}</b><ArrowRight className="w-4 h-4 wd-sp" /></button>)}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function MoreSheet({ open, onClose, go, backup }) {
   if (!open) return null;
   const tiles = [
-    ['contacts', Mail, 'Réseau', 'Relances et messages', 'var(--p-lav)'],
+    ['contacts', Mail, 'Réseau', 'Contacts, relances et modèles', 'var(--p-lav)'],
     ['opencalls', Landmark, 'Open calls', 'Appels et dossiers', 'var(--p-peach)'],
-    ['profile', Sliders, 'Profil', 'Réglages, modèles, sauvegarde', 'var(--p-blue)']
+    ['profile', Sliders, 'Profil', 'Situation, réglages, sauvegarde', 'var(--p-blue)']
   ];
   return (
     <>
@@ -1528,9 +1614,14 @@ function MoreSheet({ open, onClose, go, backup }) {
   );
 }
 
-const PROFILE_TABS = [['profile', 'Profil', User], ['settings', 'Réglages', Sliders], ['templates', 'Modèles', PenLine], ['cloud', 'Sauvegarde', ShieldCheck]];
-function ProfileTabs({ tab, go, backupDue }) {
+// Tout ce qui te concerne et tout ce qui se règle, pour tous les espaces de Thalie.
+const PROFILE_TABS = [['profile', 'Profil', User], ['situation', 'Ma situation', BookOpen], ['settings', 'Réglages', Sliders], ['cloud', 'Sauvegarde', ShieldCheck]];
+const isProfilTab = (t) => PROFILE_TABS.some(x => x[0] === t);
+const RETOUR_VERS = { accueil: 'Accueil', thalie: 'Side Business', livre: 'Statut Artiste Auteur', sceno: 'Scénographie 3D', catalogue: 'Catalogue' };
+function ProfileTabs({ tab, go, backupDue, from, onBack }) {
   return (
+    <div className="pf-bar">
+    <button type="button" className="pf-back" onClick={onBack} aria-label={`Retour : ${RETOUR_VERS[from]}`}><ChevronLeft className="w-4 h-4" /><span>{RETOUR_VERS[from]}</span></button>
     <div className="pf-tabs" role="tablist" aria-label="Mon profil">
       {PROFILE_TABS.map(([id, label, I]) => (
         <button key={id} role="tab" aria-selected={tab === id} className={`tl-np ${tab === id ? 'on' : ''}`} onClick={() => go(id)}>
@@ -1538,18 +1629,50 @@ function ProfileTabs({ tab, go, backupDue }) {
         </button>
       ))}
     </div>
+    </div>
   );
 }
 
-function ProfileSettingsView({ notify }) {
+// Réglages : trois rubriques, une par sujet.
+const REGLAGES_TABS = [['thalie', 'Thalie', 'Couleurs, style, utilisation'], ['prix', 'Prix et certificat', 'Calculs du Catalogue'], ['statut', 'Statut Artiste Auteur', 'Apparence et rappels de cet espace']];
+// Réseau : les contacts et les textes tout prêts pour leur écrire.
+const RESEAU_TABS = [['contacts', 'Contacts', Mail], ['templates', 'Modèles', PenLine]];
+const isReseauTab = (t) => RESEAU_TABS.some(x => x[0] === t);
+function ReseauTabs({ tab, go }) {
   return (
-    <div className="space-y-6">
-      <div className="tl-seclab"><b>1</b>Mon profil</div>
-      <ProfileView notify={notify} />
-      <div className="tl-seclab"><b>2</b>Réglages</div>
-      <SettingsView notify={notify} />
+    <div className="pf-tabs pf-full" role="tablist" aria-label="Réseau">
+      {RESEAU_TABS.map(([id, label, I]) => (
+        <button key={id} role="tab" aria-selected={tab === id} className={`tl-np ${tab === id ? 'on' : ''}`} onClick={() => go(id)}><I className="w-4 h-4" /><span>{label}</span></button>
+      ))}
     </div>
   );
+}
+
+function ReglagesTabs({ sub, setSub }) {
+  return (
+    <div className="rg-tabs" role="tablist" aria-label="Rubriques des réglages">
+      {REGLAGES_TABS.map(([id, label, desc]) => <button key={id} type="button" role="tab" aria-selected={sub === id} className={sub === id ? 'on' : ''} onClick={() => setSub(id)}><b>{label}</b><small>{desc}</small></button>)}
+    </div>
+  );
+}
+
+// Les réglages de prix du Catalogue, affichés ici par le Catalogue lui-même : un seul calcul, une seule copie des données.
+function PrixReglages({ objet, dark }) {
+  useState(() => prepSceno());
+  const [h, setH] = useState(900);
+  const ro = React.useRef(null);
+  useEffect(() => () => { if (ro.current) ro.current.disconnect(); if (Cloud.state.user) Cloud.sync(); }, []);
+  const onLoad = (e) => {
+    try {
+      const app = e.target.contentDocument.querySelector('.app');
+      const fit = () => setH(Math.max(300, Math.ceil(app.getBoundingClientRect().height) + 4));
+      if (ro.current) ro.current.disconnect();
+      ro.current = new ResizeObserver(fit);
+      ro.current.observe(app);
+      fit();
+    } catch (err) { /* hauteur par défaut */ }
+  };
+  return <iframe key={dark ? 'nuit' : 'jour'} className="rg-frame" style={{ height: h, colorScheme: 'light' }} src={`catalogue.html?dans=thalie&vue=reglages${objet ? '&objet=' + encodeURIComponent(objet) : ''}`} title="Réglages des prix du Catalogue" onLoad={onLoad} />;
 }
 
 // --- MODÈLES & GABARITS PERSONNELS ---
@@ -3579,6 +3702,7 @@ const buildReadme = (manifest, fileCount) => {
     '',
     'DANS CE .ZIP',
     '- donnees.json : tes textes, listes et réglages.',
+    '- catalogue/ : les photos d’œuvres, les tickets et la signature du Catalogue.',
     '- fichiers/ : tes photos, vidéos, PDF et images, tels qu’ils étaient gardés dans le navigateur. Leur nom contient l’identifiant de la fiche à laquelle ils appartiennent (par exemple m_… pour un média, d_… pour un document, pp_… pour un papier du statut) : ils servent à la restauration, pas à la lecture.',
     '',
     'POUR RESTAURER',
@@ -3619,7 +3743,15 @@ async function createFullBackup(onProgress) {
       scenoImgs.push({ key: e.key, path, kind: typeof e.value === 'string' ? 'string' : 'blob', type: typeof e.value === 'string' ? '' : (e.value.type || '') });
     });
   } catch (e) { /* salle 3D indisponible */ }
-  const manifest = { kind: 'thalie-sauvegarde', version: 2, exportedAt: new Date().toISOString(), data, files: listed, scenoImgs };
+  const catImgs = [];
+  try {
+    (await catFiles()).forEach((e, i) => {
+      const path = `catalogue/${String(i + 1).padStart(4, '0')}_${e.key.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+      entries.push({ name: path, blob: e.value });
+      catImgs.push({ key: e.key, path, type: e.value.type || '' });
+    });
+  } catch (e) { /* Catalogue jamais ouvert ici */ }
+  const manifest = { kind: 'thalie-sauvegarde', version: 2, exportedAt: new Date().toISOString(), data, files: listed, scenoImgs, catImgs };
   entries.unshift({ name: 'donnees.json', blob: new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' }) });
   entries.splice(1, 0, { name: 'LISEZ-MOI.txt', blob: new Blob([buildReadme(manifest, files.length)], { type: 'text/plain;charset=utf-8' }) });
   return { blob: await buildZip(entries, onProgress), count: files.length };
@@ -3635,6 +3767,8 @@ async function parseBackupFile(file) {
     return { manifest, zip, legacy: false };
   }
   const o = JSON.parse(await file.text());
+  // Ancienne sauvegarde faite depuis le Catalogue : elle ne remplace que le Catalogue.
+  if (o && Array.isArray(o.perles) && Array.isArray(o.modeles) && o.settings) return { manifest: { kind: 'thalie-sauvegarde', version: 1, exportedAt: '', data: { catalogue: o }, files: [] }, zip: null, legacy: true, catalogueOnly: true };
   const data = {};
   BACKUP_KEYS.forEach(k => { if (o && o[k] !== undefined) data[k] = o[k]; });
   if (!o || o.kind === 'thalie-reglages' || Object.keys(data).length === 0) throw new Error('format');
@@ -3689,6 +3823,13 @@ async function applyBackup(parsed, onProgress) {
         for (const f of manifest.scenoImgs) { const b = await zip.get(f.path); if (b) puts.push([f.key, f.kind === 'string' ? await b.text() : new Blob([b], { type: f.type || '' })]); }
         await scenoWrite(puts);
       } catch (e) { /* salle 3D indisponible */ }
+    }
+    if (zip && Array.isArray(manifest.catImgs)) {
+      try {
+        const puts = [];
+        for (const f of manifest.catImgs) { const b = await zip.get(f.path); if (b) puts.push([f.key, new Blob([b], { type: f.type || '' })]); }
+        await catWrite(puts);
+      } catch (e) { /* Catalogue indisponible */ }
     }
     try { await scenoMirrorIn(); } catch (e) { /* salle 3D indisponible */ }
     Object.keys(localStorage).filter(k => k.startsWith('thalie.draft.')).forEach(k => localStorage.removeItem(k));
@@ -3879,7 +4020,7 @@ function CloudView({ notify, onBackupJson, onBackedUp, lastBackup, lastJson, bac
             </div>
             <button onClick={downloadZip} disabled={!!busy || tooBig} className="sv-big"><Download className="w-4 h-4" /> Télécharger la sauvegarde complète (.zip)</button>
             <button onClick={onBackupJson} disabled={!!busy} className="sv-ghost">Données seules (.json)</button>
-            <p className="sv-note">Le .zip contient tes textes, posts, contacts, appels, réglages <strong>et</strong> tes photos, vidéos, PDF et images de profil. Le .json ne contient que les textes et les listes.</p>
+            <p className="sv-note">Le .zip contient tes textes, posts, contacts, appels, réglages <strong>et</strong> tes photos, vidéos, PDF et images de profil, Catalogue compris. Le .json ne contient que les textes et les listes.</p>
             {busy === 'save' && prog && (
               <div className="space-y-1" role="status">
                 <p className="sv-note">Préparation de la sauvegarde… {prog.i}/{prog.n}</p>
@@ -3982,12 +4123,14 @@ function CloudView({ notify, onBackupJson, onBackedUp, lastBackup, lastJson, bac
         {pending && (
           <div className="tl-restore" role="alertdialog" aria-label="Confirmer la restauration">
             <p><strong>{pending.name}</strong>{m.exportedAt ? ` · faite le ${frDate(m.exportedAt.slice(0, 10))}` : ''}</p>
+            {pending.catalogueOnly ? <p>Sauvegarde du Catalogue : {((m.data.catalogue.oeuvres || []).length)} œuvre(s), {m.data.catalogue.modeles.length} modèle(s) de goodies, {((m.data.catalogue.depenses || []).length)} dépense(s). <strong>Seul ton Catalogue actuel sera remplacé</strong>, le reste de Thalie ne change pas.</p> : <>
             <p>
               {count('media')} média{count('media') > 1 ? 's' : ''} · {count('posts')} post{count('posts') > 1 ? 's' : ''} · {count('contacts')} contact{count('contacts') > 1 ? 's' : ''} · {count('opencalls')} appel{count('opencalls') > 1 ? 's' : ''} · {count('documents')} document{count('documents') > 1 ? 's' : ''} · {count('templates')} modèle{count('templates') > 1 ? 's' : ''}
               {pending.legacy ? '' : ` · ${m.files.length} fichier${m.files.length > 1 ? 's' : ''}`}
             </p>
             {pending.legacy && <p>Ce .json ne contient pas les photos, vidéos ni PDF : ceux déjà présents dans ce navigateur sont conservés, les autres devront être ré-importés.</p>}
             <p><strong>Tes données actuelles seront remplacées</strong> par celles de cette sauvegarde. Le plus prudent : « Sauvegarder l’état actuel, puis restaurer ».</p>
+            </>}
             <div className="flex flex-wrap items-center gap-2">
               <button onClick={doSafeRestore} disabled={!!busy} className="bg-[#2C2927] hover:bg-black disabled:opacity-60 text-white text-xs px-4 py-2 rounded-xl font-bold">Sauvegarder l’état actuel, puis restaurer</button>
               <button onClick={doRestore} disabled={!!busy} className="bg-amber-800 hover:bg-amber-900 disabled:opacity-60 text-white text-xs px-4 py-2 rounded-xl font-bold">Remplacer directement</button>
@@ -4255,6 +4398,28 @@ const scenoWrite = async (puts, dels = []) => {
     tx.onerror = tx.onabort = () => { db.close(); rej(tx.error); };
   });
 };
+// Photos, tickets et signature du Catalogue : rangés à part par le Catalogue, joints à la sauvegarde complète.
+const catDb = () => new Promise((res, rej) => {
+  const r = indexedDB.open('atelier-tickets', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('p');
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+const catTx = async (mode, fn) => {
+  const db = await catDb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction('p', mode), out = fn(tx.objectStore('p'));
+    tx.oncomplete = () => { db.close(); res(out); };
+    tx.onerror = tx.onabort = () => { db.close(); rej(tx.error); };
+  });
+};
+const catFiles = async () => {
+  const d = catalogueData(), l = (k) => (Array.isArray(d[k]) ? d[k] : []);
+  const keys = ['sig', ...['oeuvres', 'modeles', 'perles'].flatMap(k => l(k).filter(o => o && o.image).map(o => 'img:' + o.id)), ...l('depenses').filter(x => x && x.photo).map(x => x.id)];
+  const out = await catTx('readonly', (st) => keys.map(k => { const e = { key: k }; st.get(k).onsuccess = (ev) => { e.value = ev.target.result; }; return e; }));
+  return out.filter(e => e.value);
+};
+const catWrite = (puts) => catTx('readwrite', (st) => { puts.forEach(([k, v]) => st.put(v, k)); });
 const scenoIsImg = (k) => k.indexOf('img:') === 0;
 // Salle 3D -> copie dans Thalie (marquée comme modifiée seulement si quelque chose a changé).
 async function scenoMirrorOut() {
@@ -6163,8 +6328,17 @@ button.wd-li:hover{border-color:var(--accent)}
 @media (min-width:821px){.sp-scene{padding:12px 32px 20px}}
 @media (max-width:820px){.sp-scene{padding:8px 8px 8px}.sp-frame{height:calc(100dvh - 76px);border-radius:22px}}
 .pf-tabs{display:flex;gap:2px;padding:4px;border-radius:999px;background:var(--soft2);border:1px solid var(--edge);width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none;margin:0 0 18px}
+.pf-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px}.pf-bar .pf-tabs{margin:0}
+.pf-back{display:inline-flex;align-items:center;gap:4px;min-height:42px;padding:0 16px 0 10px;border-radius:999px;background:var(--surface);border:1px solid var(--edge);font-size:13px;font-weight:600;color:var(--text);white-space:nowrap}
+.pf-back:hover{background:var(--soft2)}
+.rg-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rg-tabs button{text-align:left;padding:12px 16px;border-radius:calc(var(--r3) + 2px);background:var(--surface);border:1px solid var(--edge);color:var(--text);min-width:0}
+.rg-tabs b{display:block;font-size:14px}.rg-tabs small{display:block;font-size:12px;color:var(--t5);margin-top:2px}
+.rg-tabs button.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}.rg-tabs button.on small{color:inherit;opacity:.75}
+@media (max-width:820px){.rg-tabs{gap:6px}.rg-tabs button{padding:10px;text-align:center}.rg-tabs small{display:none}.rg-tabs b{font-size:12.5px;line-height:1.25}}
+.rg-frame{display:block;width:100%;border:0;background:transparent}
 .pf-tabs .tl-np{position:relative}.pf-tabs .tl-np .dot{position:absolute;top:4px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
-@media (max-width:820px){.pf-tabs{width:100%}.pf-tabs .tl-np{flex:1 1 auto;justify-content:center;font-size:12px}.pf-tabs .tl-np:not(.on) span{display:none}}
+@media (max-width:820px){.pf-tabs{width:100%}.pf-tabs .tl-np{flex:1 1 auto;justify-content:center;font-size:12px}.pf-tabs:not(.pf-full) .tl-np:not(.on) span{display:none}}
 .sp-cur{width:38px;height:38px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;color:var(--ink-fixed)}
 .sp-name{font-weight:700;font-size:1.05rem;color:var(--text);white-space:nowrap;letter-spacing:-.01em}
 @media (max-width:1280px) and (min-width:821px){.sp-name{display:none}}
@@ -6172,6 +6346,58 @@ button.wd-li:hover{border-color:var(--accent)}
 @keyframes spIn{from{transform:translateX(-100%)}to{transform:none}}
 .tl-calm .sp-menu{animation:none}
 .sp-head{display:flex;align-items:center;gap:10px;padding:4px 4px 14px;border-bottom:1px solid var(--edge);margin-bottom:8px}
+.sp-home{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:6px 10px 6px 6px;border-radius:20px;border:1px solid transparent;text-align:left;color:var(--text);cursor:pointer;background:none}
+.sp-home:hover{background:var(--soft2)}
+.sp-home.on{background:var(--tint2);border-color:var(--accent)}
+.sp-home small{display:flex!important;align-items:center;gap:5px}
+.hm{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:14px;color:var(--text)}
+.hm-hello{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px 0 6px}
+.hm-logo{padding:5px;border-radius:50%;background:linear-gradient(140deg,#f9b9dc,#c9b4f5 55%,#a8c8f5);box-shadow:0 26px 40px -24px #8e74e0,inset 0 1px 0 #fffc}
+.hm-logo img{display:block;width:102px;height:102px;border-radius:50%;background:#fff;object-fit:cover}
+.hm-hello h1{margin:14px 0 0;font-size:28px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.hm-hello small{margin-top:4px;font-size:13px;color:var(--t5)}
+.hm-duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px}
+.hm-prof{position:relative;justify-content:space-between}
+.hm-prof>div>small{font-size:12px;color:var(--t5)}
+.hm-edit{position:absolute;right:16px;top:16px;z-index:1}.hm-edit:hover{background:var(--soft3)}
+.hm-ring{background:var(--tint2)}
+.hm-prof .wd-mini3 .wd-ic{margin:0 auto 4px}.hm-prof .wd-mini3 small{display:block;font-size:12px;line-height:1.3}
+.hm-alerts{display:flex;flex-direction:column}
+.hm-list{position:relative;flex:1;display:flex;flex-direction:column;gap:10px}
+.hm-alert{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 16px 10px 12px;border-radius:20px;text-align:left;background:rgba(255,255,255,.9);color:var(--ink-fixed);border:1px solid rgba(255,255,255,.7)}
+button.hm-alert:hover{background:#fff}
+.hm-alert .wd-ic{background:var(--p-peach);border-color:rgba(29,27,25,.08);color:var(--ink-fixed)}
+.hm-alert b{display:block;font-size:14px;font-weight:600;line-height:1.3}.hm-alert small{display:block;margin-top:1px;font-size:12px;line-height:1.35;color:#6b655e}
+.hm-alert>svg{margin-left:auto;flex:none}
+.hm-apps{display:flex;justify-content:center;flex-wrap:wrap;gap:16px 20px;padding:14px 0 8px}
+.hm-app{display:flex;flex-direction:column;align-items:center;gap:11px;width:172px;font-size:14px;line-height:1.25;text-align:center}
+.hm-app b{font-weight:600}
+.hm-app>span{position:relative;overflow:hidden;width:92px;height:92px;display:flex;align-items:center;justify-content:center;border-radius:30px;color:var(--ink-fixed);background:var(--c);border:1px solid rgba(255,255,255,.7);box-shadow:inset 0 1px 0 #fffb,0 16px 26px -18px rgba(60,40,90,.6);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.hm-app.a-thalie>span{background:linear-gradient(160deg,var(--p-rose),var(--p-peach))}
+.hm-app.a-livre>span{background:linear-gradient(160deg,var(--p-lav),var(--p-pink))}
+.hm-app.a-sceno>span{background:linear-gradient(160deg,var(--p-mint),var(--p-blue))}
+.hm-app.a-catalogue>span{background:linear-gradient(160deg,var(--p-peach),var(--p-butter))}
+.hm-app svg{position:relative;width:36px;height:36px;stroke-width:1.7}
+.hm-app:hover>span{transform:translateY(-4px)}.hm-app:active>span{transform:scale(.95)}
+.hm-title{margin:0 4px 10px;font-size:18px;font-weight:600;letter-spacing:-.01em}
+.hm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.hm-acts{display:flex;flex-direction:column;gap:8px}
+.wd-act.hm-act{width:100%;min-height:54px;background:var(--c)}
+.wd-act.hm-act>svg{flex:none}
+.tl-calm .hm *{transition:none!important}
+@media (prefers-reduced-motion:reduce){.hm *{transition:none!important}}
+@media (min-width:821px) and (max-width:1080px){.hm-duo{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
+@media (max-width:820px){
+  .tl-homepage .tl-wrap{padding-bottom:40px}
+  .hm-duo{grid-template-columns:minmax(0,1fr)}
+  .hm-logo img{width:84px;height:84px}.hm-hello h1{margin-top:12px;font-size:24px}
+  .hm-apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 6px;padding:8px 0 4px}
+  .hm-app{width:auto;gap:8px;font-size:12px}.hm-app>span{width:66px;height:66px;border-radius:22px}.hm-app svg{width:27px;height:27px}
+  .hm-grid{grid-template-columns:minmax(0,1fr)}
+  .hm-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .wd-act.hm-act{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;min-height:92px;padding:10px}
+  .wd-act.hm-act b{font-size:12.5px;line-height:1.25}.wd-act.hm-act>svg{display:none}
+}
 .sp-logo{width:46px;height:46px;flex:none;border-radius:50%;background:#fff;object-fit:cover;box-shadow:0 0 0 1px var(--edge)}
 .sp-head b{display:block;font-size:1.1rem;letter-spacing:.04em}
 .sp-head small{display:block;font-size:12px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -6583,10 +6809,8 @@ const LDH_GLOSSAIRE = [{"t": "ADAGP", "d": "Organisme de gestion collective des 
 // Rien de ce qui suit ne modifie l'apparence de Thalie : le livre a ses propres
 // réglages, ses propres données (clés « thalie.livre.* ») et sa propre barre.
 // ======================================================================
-const BookOpen = makeIcon('BookOpen');
 const ArrowLeftRight = makeIcon('ArrowLeftRight', 'Repeat');
 const RefreshCw = makeIcon('RefreshCw', 'RotateCw');
-const UserRound = makeIcon('UserRound', 'User');
 const Library = makeIcon('Library', 'BookMarked', 'List');
 const Receipt = makeIcon('Receipt', 'FileText');
 const EuroIcon = makeIcon('Euro', 'Coins');
@@ -7320,7 +7544,7 @@ function LdhPageIcon({ id, size = 30 }) {
   return <span className="ldh-pico" style={{ background: bg, width: size, height: size }} aria-hidden="true"><I className="w-4 h-4" /></span>;
 }
 
-const LDH_NAVS = [['couverture', 'Accueil', Home], ['calendrier', 'Mon année', CalendarIcon], ['pages', 'Fiches', Library], ['papiers', 'Mes papiers', FolderOpen], ['situation', 'Ma situation', UserRound]];
+const LDH_NAVS = [['couverture', 'Accueil', Home], ['calendrier', 'Mon année', CalendarIcon], ['pages', 'Fiches', Library], ['papiers', 'Mes papiers', FolderOpen]];
 
 function LdhNav({ tab, go, hasUpdate }) {
   return (
@@ -7336,7 +7560,7 @@ function LdhNav({ tab, go, hasUpdate }) {
 }
 
 function LdhDock({ tab, go }) {
-  const items = [['couverture', 'Accueil', Home], ['calendrier', 'Année', CalendarIcon], ['pages', 'Fiches', Library], ['papiers', 'Papiers', FolderOpen], ['situation', 'Situation', UserRound]];
+  const items = [['couverture', 'Accueil', Home], ['calendrier', 'Année', CalendarIcon], ['pages', 'Fiches', Library], ['papiers', 'Papiers', FolderOpen]];
   return (
     <nav className="tl-dock" aria-label="Navigation mobile du Statut Artiste Auteur">
       {items.map(([id, label, Icon]) => <button key={id} className={tab === id || (id === 'pages' && (tab.startsWith('page:') || tab === 'glossaire')) ? 'on' : ''} onClick={() => go(id)}><Icon className="w-5 h-5" />{label}</button>)}
@@ -7861,7 +8085,7 @@ function LdhCatalogueTva({ c, setC, bar }) {
   );
 }
 
-function LdhSituation({ sit, setSit, ev, bar, bs }) {
+function LdhSituation({ sit, setSit, ev, bar, bs, onAnnee }) {
   const a = sit.answers || {};
   const c = sit.chiffres || {};
   const groups = [...new Set(LDH_QUESTIONS.map(q => q.group))];
@@ -7927,8 +8151,11 @@ function LdhSituation({ sit, setSit, ev, bar, bs }) {
   return (
     <div className="ldh-stack">
       <div className="wd-row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <div><h1 className="ldh-title" style={{ fontSize: 36, margin: 0 }}>Ma situation</h1><p className="ldh-note" style={{ margin: '4px 0 0', fontSize: 12.5 }}>15 réponses qui adaptent tout l’espace. Modifiables à tout moment.</p></div>
-        <button className="wd-btn wd-sp" onClick={() => setStep(0)}>Reprendre le quiz</button>
+        <div><h1 className="ldh-title" style={{ fontSize: 36, margin: 0 }}>Ma situation</h1><p className="ldh-note" style={{ margin: '4px 0 0', fontSize: 12.5 }}>15 réponses qui adaptent ton Statut Artiste Auteur. Modifiables à tout moment.</p></div>
+        <span className="wd-sp" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button className="wd-btn" onClick={() => setStep(0)}>Reprendre le quiz</button>
+          <button className="wd-btn wd-dark" onClick={onAnnee}><CalendarDays className="w-3.5 h-3.5" />Voir mon année</button>
+        </span>
       </div>
       <div className="ldh-grid2 ldh-wide">
         <div className="ldh-stack">
@@ -7965,6 +8192,13 @@ function LdhSituation({ sit, setSit, ev, bar, bs }) {
       </div>
     </div>
   );
+}
+
+// « Ma situation » vit dans le Profil ; le Statut Artiste Auteur, l'Agenda et la cloche la lisent au même endroit qu'avant.
+function ProfilSituation({ bs, onAnnee }) {
+  const [sit, setSit] = usePersistentState('thalie.livre.situation', LDH_SIT_DEFAUT);
+  const bar = ldhBaremesOf(ldhRead('thalie.livre.baremes', LDH_BAREMES_DEFAUT));
+  return <><style>{LIVRE_CSS}</style><LdhSituation sit={sit} setSit={setSit} ev={ldhEvaluate(sit, bar, bs)} bar={bar} bs={bs} onAnnee={onAnnee} /></>;
 }
 
 // --- Mise à jour par le pont avec Claude ---
@@ -8354,8 +8588,8 @@ function LdhPapierSheet({ init, ev, onClose, onSave }) {
   );
 }
 
-function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setBgImage, notify, onWin }) {
-  const [sit, setSit] = usePersistentState('thalie.livre.situation', LDH_SIT_DEFAUT);
+function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setBgImage, notify, onWin, startAdd, onStartAdd }) {
+  const [sit] = usePersistentState('thalie.livre.situation', LDH_SIT_DEFAUT);
   const [done, setDone] = usePersistentState('thalie.livre.done', {});
   const [snooze, setSnooze] = usePersistentState('thalie.livre.snooze', {});
   const [rawBar, setBar] = usePersistentState('thalie.livre.baremes', LDH_BAREMES_DEFAUT);
@@ -8364,7 +8598,9 @@ function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setB
   const [motsCles, setMotsCles] = usePersistentState('thalie.livre.motscles', {});
   const [glossQ, setGlossQ] = useState('');
   const [papiers, setPapiers] = usePersistentState('thalie.livre.papiers', []);
-  const [addP, setAddP] = useState(null);
+  // Depuis l'accueil de Thalie, « Ajouter un papier » ouvre directement la feuille d'ajout.
+  const [addP, setAddP] = useState(startAdd ? { year: ldhToday().getFullYear() } : null);
+  useEffect(() => { if (startAdd) onStartAdd(); }, []);
   const [proof, setProof] = useState(null);
   const savePapier = async (m) => {
     const id = 'pp_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -8408,7 +8644,6 @@ function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setB
           {tab === 'glossaire' && <LdhGlossaire go={goTo} initial={glossQ} />}
           {tab.startsWith('page:') && <LdhPage id={tab.slice(5)} ev={ev} done={done} toggle={toggle} onDone={onDone} onLater={onLater} go={goTo} motsCles={motsCles} setMotsCles={setMotsCles} relire={relire} setRelire={setRelire} papiers={papiers} onAddPapier={setAddP} onOpenPapier={openPapier} />}
           {tab === 'papiers' && <LdhPapiers ev={ev} papiers={papiers} onAdd={setAddP} onOpen={openPapier} onDelete={deletePapier} go={goTo} />}
-          {tab === 'situation' && <LdhSituation sit={sit} setSit={setSit} ev={ev} bar={bar} bs={bs} />}
           {tab === 'maj' && <LdhMaj bar={bar} setBar={setBar} barHist={barHist} setBarHist={setBarHist} setRelire={setRelire} notify={notify} go={goTo} />}
           {tab === 'reglages' && <LdhReglages bs={bs} setBs={setBs} thalieSettings={thalieSettings} bgImage={bgImage} setBgImage={setBgImage} notify={notify} />}
         </main>
@@ -8442,6 +8677,19 @@ function statutEvents(bs) {
     return ldhCalendarEvents(ev, done).filter(e => !e.done && e.rule.prio !== 'info')
       .map(e => ({ id: e.rule.id + ':' + ldhIso(e.date), key: ldhIso(e.date), title: e.rule.t, msg: e.rule.msg, prio: e.rule.prio, approx: !!e.approx }));
   } catch (e) { return []; }
+}
+// La situation est-elle remplie ? (sinon l'accueil propose de commencer par là)
+function statutFilledCount(bs) {
+  try { return Math.min(LDH_QUESTIONS.length, ldhEvaluate(ldhRead('thalie.livre.situation', LDH_SIT_DEFAUT), ldhBaremesOf(ldhRead('thalie.livre.baremes', LDH_BAREMES_DEFAUT)), bs).f.filled); } catch (e) { return 0; }
+}
+const statutFilled = (bs) => statutFilledCount(bs) > 0;
+// Les réponses qui résument le mieux la situation, pour la carte du Profil.
+function statutChips() {
+  const a = (ldhRead('thalie.livre.situation', LDH_SIT_DEFAUT) || {}).answers || {};
+  return ['q6', 'q7', 'q8'].filter(q => a[q] && a[q] !== 'nsp').map(q => {
+    const o = LDH_QUESTIONS.find(x => x.id === q).opts.find(([v]) => v === a[q]);
+    return o ? (q === 'q7' ? (a[q] === 'tva' ? 'Factures avec TVA' : 'Sans TVA') : q === 'q8' ? o[1] + ' par an' : o[1]) : '';
+  }).filter(Boolean);
 }
 function LdhWidget({ size, mobile, openBook, bs }) {
   const sit = ldhRead('thalie.livre.situation', LDH_SIT_DEFAUT);
@@ -8502,7 +8750,10 @@ function App() {
   const [lastJson, setLastJson] = usePersistentState('thalie.lastJson', '');
   const [since] = usePersistentState('thalie.since', toIso(new Date()));
   // Livre d'heures : un espace à part, avec ses propres réglages d'apparence.
-  const [space, setSpace] = usePersistentState('thalie.livre.space', 'thalie');
+  // Thalie s'ouvre toujours sur son accueil ; un simple rechargement de la page garde l'espace en cours.
+  const [space, setSpaceRaw] = useState(() => { try { const s = window.sessionStorage.getItem('thalie.space'); return s === 'accueil' || SPACES().some(x => x[0] === s) ? s : 'accueil'; } catch (e) { return 'accueil'; } });
+  const setSpace = (id) => { try { window.sessionStorage.setItem('thalie.space', id); } catch (e) { /* facultatif */ } setSpaceRaw(id); };
+  const inHome = space === 'accueil';
   const [ldhTab, setLdhTab] = useState('couverture');
   const [rawBookSettings, setBookSettings] = usePersistentState('thalie.livre.settings', LDH_DEFAULT_SETTINGS);
   const bookSettings = ldhSettingsOf(rawBookSettings);
@@ -8524,16 +8775,26 @@ function App() {
     setLdhBgState(value || '');
     (value ? saveFile('img:livre-bg', value) : deleteFile('img:livre-bg')).catch(() => notify('Le navigateur n’a pas pu garder cette image pour la prochaine visite.'));
   };
-  const openBook = (to) => { setLdhTab(typeof to === 'string' ? to : 'couverture'); setSpace('livre'); window.scrollTo(0, 0); };
-  const leaveBook = () => { setSpace('thalie'); window.scrollTo(0, 0); };
-  const pickSpace = (id) => { if (id === 'sceno' || id === 'catalogue') { prepSceno(); setSpace(id); return; } if (id === 'livre') { if (!inBook) openBook(); return; } leaveBook(); };
+  const openBook = (to) => { if (to === 'situation') { goBiz('situation'); return; } setLdhTab(typeof to === 'string' ? to : 'couverture'); setSpace('livre'); window.scrollTo(0, 0); };
+  const leaveBook = () => { if (isProfilTab(activeTab)) setActiveTab('dashboard'); setSpace('thalie'); window.scrollTo(0, 0); };
+  const pickSpace = (id) => { if (id === 'accueil') { setSpace('accueil'); window.scrollTo(0, 0); return; } if (id === 'sceno' || id === 'catalogue') { prepSceno(); setSpace(id); return; } if (id === 'livre') { if (!inBook) openBook(); return; } leaveBook(); };
   useEffect(() => { scenoHook = () => { setSheet(null); setSpace('sceno'); window.scrollTo(0, 0); }; return () => { scenoHook = null; }; }, []);
   useEffect(() => { catalogueHook = () => { setSheet(null); setSpace('catalogue'); window.scrollTo(0, 0); }; return () => { catalogueHook = null; }; }, []);
   useEffect(() => { if (inSceno || inCatalogue) prepSceno(); }, [inSceno, inCatalogue]);
   // En quittant le Catalogue, ses données partent aussi vers ton compte.
   const wasCatalogue = React.useRef(inCatalogue);
   useEffect(() => { if (wasCatalogue.current && !inCatalogue && Cloud.state.user) Cloud.sync(); wasCatalogue.current = inCatalogue; }, [inCatalogue]);
-  const ldhGo = (id) => { setLdhTab(id); window.scrollTo(0, 0); };
+  // Action rapide à lancer dans la salle 3D ou le Catalogue, une fois la page chargée.
+  const frameAction = React.useRef(null);
+  const openFrame = (id, action) => { frameAction.current = action; pickSpace(id); };
+  const onFrameLoad = (e) => {
+    const action = frameAction.current;
+    frameAction.current = null;
+    if (!action) return;
+    try { action(e.target.contentDocument); } catch (err) { /* l'espace reste ouvert, sans l'action */ }
+  };
+  const [startPapier, setStartPapier] = useState(false);
+  const ldhGo = (id) => { if (id === 'situation') { goBiz('situation'); return; } setLdhTab(id); window.scrollTo(0, 0); };
 
   const [activeTab, setActiveTab] = useState(START_TABS.some(t => t[0] === settings.startTab) ? settings.startTab : 'dashboard');
 
@@ -8661,7 +8922,9 @@ function App() {
   }, []);
 
   const exportBackup = () => {
-    const data = {
+    const data = {};
+    BACKUP_KEYS.forEach(k => { try { const raw = window.localStorage.getItem('thalie.' + k); if (raw !== null) data[k] = JSON.parse(raw); } catch (e) { /* clé illisible : ignorée */ } });
+    Object.assign(data, {
       exportedAt: new Date().toISOString(),
       media: dropBlobUrls(mediaList),
       posts: postsList,
@@ -8673,7 +8936,7 @@ function App() {
       profile,
       settings,
       wins
-    };
+    });
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
@@ -8853,7 +9116,28 @@ function App() {
   const [sheet, setSheet] = useState(null);
   const [intent, setIntent] = useState(null);
   const tab = activeTab;
-  const go = (t) => { setSheet(null); if (t === 'statut') { openBook('calendrier'); return; } setActiveTab(t); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* facultatif */ } };
+  // Profil et réglages : commun à tous les espaces, avec un bouton pour revenir là où tu étais.
+  const inProfil = space === 'thalie' && isProfilTab(tab);
+  const [retour, setRetour] = useState({ space: 'accueil' });
+  const [regSub, setRegSub] = useState('thalie');
+  const [prixObjet, setPrixObjet] = useState('');
+  const leaveProfil = () => {
+    if (retour.space === 'livre') { openBook(retour.livre); return; }
+    if (retour.space === 'thalie') { setActiveTab(isProfilTab(retour.tab) ? 'dashboard' : retour.tab); window.scrollTo(0, 0); return; }
+    pickSpace(retour.space);
+  };
+  // Raccourcis envoyés par le Catalogue : régler le calcul d'un prix, ou sauvegarder.
+  const frameMsg = React.useRef(null);
+  frameMsg.current = (d) => {
+    if (d.thalie === 'prix') { setRegSub('prix'); setPrixObjet(String(d.objet || '')); goBiz('settings'); }
+    if (d.thalie === 'sauvegarde') goBiz('cloud');
+  };
+  useEffect(() => {
+    const onMsg = (e) => { if (e.origin === window.location.origin && e.data && e.data.thalie) frameMsg.current(e.data); };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+  const go = (t) => { setSheet(null); if (t === 'statut') { openBook('calendrier'); return; } if (isProfilTab(t) && !inProfil) setRetour({ space, tab: activeTab, livre: ldhTab }); setActiveTab(t); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* facultatif */ } };
   // Depuis n'importe quel espace : les notifications et les réglages ramènent au Side Business.
   const goBiz = (t) => { setSpace('thalie'); go(t); };
   const statut = React.useMemo(() => statutEvents(bookSettings), [space, rawBookSettings, activeTab, sheet]);
@@ -8900,11 +9184,34 @@ function App() {
     ['contacts', 'Réseau', Mail], ['opencalls', 'Open calls', Landmark]
   ];
   const header = ({ nav, extra }) => (
-    <SpaceHeader space={space === 'livre' || space === 'sceno' || space === 'catalogue' ? space : 'thalie'} onMenu={() => setMenuOpen(true)} nav={nav} extra={extra}
+    <SpaceHeader space={inProfil ? 'profil' : space} onMenu={() => setMenuOpen(true)} nav={nav} extra={extra}
       isDark={thalieTheme.dark} onToggleDark={toggleDark}
       onNotif={() => setSheet(sheet === 'notif' ? null : 'notif')} hasNotif={notifs.total > 0}
-      onSettings={() => goBiz('profile')} settingsOn={space === 'thalie' && PROFILE_TABS.some(t => t[0] === tab)} backupDue={backup.due} images={images} profile={profile} />
+      onSettings={() => goBiz('profile')} settingsOn={inProfil} backupDue={backup.due} images={images} profile={profile} />
   );
+  // Accueil : trois actions rapides par espace (la Scénographie 3D n'en a pas) et les chiffres de la fiche profil.
+  const inCat = (sel) => () => openFrame('catalogue', (doc) => { const h = doc.querySelector('#nav-home button'); if (h) h.click(); const b = sel(doc); if (b) b.click(); });
+  const homeActions = !inHome ? {} : {
+    thalie: [
+      [Camera, 'Déposer une photo', () => setSheet('deposit')],
+      [PenLine, 'Préparer un post', () => goBiz('studio')],
+      [CalendarDays, 'Voir mon agenda', () => goBiz('agenda')]
+    ],
+    livre: [
+      statutFilled(bookSettings) ? [CalendarDays, 'Voir mon année', () => openBook('calendrier')] : [UserRound, 'Remplir ma situation', () => openBook('situation')],
+      [Paperclip, 'Ajouter un papier', () => { setStartPapier(true); openBook('papiers'); }],
+      [Library, 'Chercher une fiche', () => openBook('pages')]
+    ],
+    catalogue: [
+      [Plus, 'Ajouter une toile', inCat((doc) => doc.querySelector('[data-q="toile"]'))],
+      [EuroIcon, 'Vendre un goodie', inCat((doc) => doc.querySelector('[data-q="vente"]'))],
+      [Receipt, 'Noter une dépense', inCat((doc) => Array.from(doc.querySelectorAll('#nav-tools button')).find(b => /Dépenses/.test(b.textContent)))]
+    ]
+  };
+  const homeStats = !inHome ? [] : (() => {
+    const pieces = catalogueSummary().pieces, posts = postsList.filter(p => p.status !== 'published').length, calls = openCallsList.filter(isCallOpen).length;
+    return [[ImageIcon, pieces, pieces > 1 ? 'œuvres disponibles' : 'œuvre disponible', ''], [CalendarDays, posts, posts > 1 ? 'posts à publier' : 'post à publier', 'var(--p-butter)'], [Landmark, calls, calls > 1 ? 'candidatures' : 'candidature', 'var(--p-mint)']];
+  })();
   const lateAgenda = notifs.groups.some(g => g.key === 'late' && g.items.some(i => i.tab === 'agenda'));
   const ctx = {
     profile, setProfile, resetProfile,
@@ -8915,7 +9222,7 @@ function App() {
 
   return (
     <UiContext.Provider value={ctx}>
-    <div className={`tl-app ${activeSettings.reduceMotion ? 'tl-calm' : ''} ${!inBook && tab === 'dashboard' ? 'tl-dash' : ''}`} data-mode={theme.dark ? 'dark' : 'light'} style={theme.vars}>
+    <div className={`tl-app ${activeSettings.reduceMotion ? 'tl-calm' : ''} ${inHome ? 'tl-homepage' : !inBook && tab === 'dashboard' ? 'tl-dash' : ''}`} data-mode={theme.dark ? 'dark' : 'light'} style={theme.vars}>
       <style>{CUSTOM_CSS}</style>
       <style>{THEME_CSS}</style>
       <style>{DESIGN_CSS}</style>
@@ -8937,27 +9244,34 @@ function App() {
         <div role="alert" className="bg-rose-50 border-b border-rose-200 text-rose-900 text-xs px-4 py-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <span>Ton navigateur n’arrive pas à enregistrer tes modifications (espace plein ou stockage bloqué). Ne ferme pas cette page avant d’avoir téléchargé tes données.</span>
           <button onClick={exportBackup} className="font-bold underline">Télécharger mes données (.json)</button>
-          <button onClick={() => go('cloud')} className="font-bold underline">Ouvrir la sauvegarde</button>
+          <button onClick={() => goBiz('cloud')} className="font-bold underline">Ouvrir la sauvegarde</button>
         </div>
       )}
 
-      {inSceno ? (<>
+      {inHome ? (<>
+        {header({ nav: null })}
+        <div className="tl-wrap">
+          <main className="tl-main2">
+            <ThalieHome profile={profile} images={images} onProfile={() => goBiz('profile')} notifs={notifs} openNotif={() => setSheet('notif')} onNotifGo={goBiz} onOpen={pickSpace} stats={homeStats} actions={homeActions} />
+          </main>
+        </div>
+      </>) : inSceno ? (<>
         {header({ nav: null })}
         <div className="sp-scene">
-          <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="scenographie.html?dans=thalie" title="Scénographie 3D" allow="fullscreen" />
+          <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="scenographie.html?dans=thalie" title="Scénographie 3D" allow="fullscreen" onLoad={onFrameLoad} />
         </div>
       </>) : inCatalogue ? (<>
         {header({ nav: null })}
         <div className="sp-scene">
-          <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="catalogue.html?dans=thalie" title="Catalogue" />
+          <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="catalogue.html?dans=thalie" title="Catalogue" onLoad={onFrameLoad} />
         </div>
       </>) : inBook ? (
-        <LivreHeures tab={ldhTab} go={ldhGo} header={header} bs={bookSettings} setBs={setBookSettings} thalieSettings={settings} bgImage={ldhBg} setBgImage={setLdhBg} notify={notify} onWin={addWin} />
+        <LivreHeures tab={ldhTab} go={ldhGo} header={header} bs={bookSettings} setBs={setBookSettings} thalieSettings={settings} bgImage={ldhBg} setBgImage={setLdhBg} notify={notify} onWin={addWin} startAdd={startPapier} onStartAdd={() => setStartPapier(false)} />
       ) : (<>
-      {header({ nav: (
+      {header({ nav: inProfil ? null : (
         <nav className="tl-nav2" aria-label="Navigation du Side Business">
           {NAVS.map(([id, label, Icon]) => (
-            <button key={id} className={`tl-np ${tab === id ? 'on' : ''}`} onClick={() => go(id)} aria-current={tab === id ? 'page' : undefined} title={label}>
+            <button key={id} className={`tl-np ${tab === id || (id === 'contacts' && isReseauTab(tab)) ? 'on' : ''}`} onClick={() => go(id)} aria-current={tab === id ? 'page' : undefined} title={label}>
               <Icon className="w-4 h-4" /><span className="lbl">{label}</span>
               {id === 'cloud' && backup.due && <i className="dot" />}
             </button>
@@ -9013,7 +9327,8 @@ function App() {
             />
           )}
 
-          {PROFILE_TABS.some(t => t[0] === tab) && <ProfileTabs tab={tab} go={go} backupDue={backup.due} />}
+          {inProfil && <ProfileTabs tab={tab} go={go} backupDue={backup.due} from={retour.space} onBack={leaveProfil} />}
+          {isReseauTab(tab) && <ReseauTabs tab={tab} go={go} />}
           {tab === 'templates' && (
             <TemplatesView
               templates={templates}
@@ -9054,35 +9369,36 @@ function App() {
             <CloudView notify={notify} onBackupJson={exportBackup} onBackedUp={() => { setLastBackup(toIso(new Date())); addWin(); }} lastBackup={lastBackup} lastJson={lastJson} backup={backup} />
           )}
 
-          {tab === 'profile' && <ProfileView notify={notify} />}
+          {tab === 'profile' && <ProfileView notify={notify} go={go} bs={bookSettings} />}
+          {tab === 'situation' && <ProfilSituation bs={bookSettings} onAnnee={() => openBook('calendrier')} />}
           {tab === 'settings' && (
             <div className="space-y-6">
-              <div className="tl-seclab"><b>1</b>Thalie et Side Business</div>
-              <SettingsView notify={notify} />
-              <details className="pf-fold">
-                <summary><span className="tl-seclab" style={{ margin: 0 }}><b>2</b>Apparence du Statut Artiste Auteur</span><span className="pf-fold-h">Couleurs, polices et fond de cet espace<ChevronDown className="w-4 h-4" /></span></summary>
-                <div style={{ paddingTop: 16 }}><LdhReglages embedded bs={bookSettings} setBs={setBookSettings} thalieSettings={settings} bgImage={ldhBg} setBgImage={setLdhBg} notify={notify} /></div>
-              </details>
+              <ReglagesTabs sub={regSub} setSub={(s) => { setPrixObjet(''); setRegSub(s); }} />
+              {regSub === 'thalie' && <SettingsView notify={notify} />}
+              {regSub === 'prix' && <PrixReglages objet={prixObjet} dark={thalieTheme.dark} />}
+              {regSub === 'statut' && <LdhReglages embedded bs={bookSettings} setBs={setBookSettings} thalieSettings={settings} bgImage={ldhBg} setBgImage={setLdhBg} notify={notify} />}
             </div>
           )}
         </main>
       </div>
 
+      {!inProfil && <>
       <button className="tl-thpill" onClick={() => setSheet('thalie')}><Sparkles className="w-4 h-4" />Assistante</button>
       <nav className="tl-dock" aria-label="Navigation mobile">
         <button className={tab === 'dashboard' ? 'on' : ''} onClick={() => go('dashboard')}><Home className="w-5 h-5" />Aujourd’hui</button>
         <button className={tab === 'studio' ? 'on' : ''} onClick={() => go('studio')}><ImageIcon className="w-5 h-5" />Atelier</button>
         <button className="plus" onClick={() => setSheet('deposit')} aria-label="Déposer dans l’atelier"><Plus className="w-6 h-6" /></button>
         <button className={tab === 'agenda' ? 'on' : ''} onClick={() => go('agenda')}><CalendarDays className="w-5 h-5" />Agenda{lateAgenda && <i className="dot" />}</button>
-        <button className={['contacts', 'opencalls'].includes(tab) ? 'on' : ''} onClick={() => setSheet('more')}><LayoutGrid className="w-5 h-5" />Plus</button>
+        <button className={['contacts', 'templates', 'opencalls'].includes(tab) ? 'on' : ''} onClick={() => setSheet('more')}><LayoutGrid className="w-5 h-5" />Plus</button>
       </nav>
+      </>}
 
-      <DepositSheet open={sheet === 'deposit'} onClose={() => setSheet(null)} onAdd={handleQuickAddMedia} notify={notify} />
       <ThalieSheet open={sheet === 'thalie'} onClose={() => setSheet(null)} onPick={askThalie} />
       <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} go={go} backup={backup} />
       </>)}
+      <DepositSheet open={(inHome || space === 'thalie') && sheet === 'deposit'} onClose={() => setSheet(null)} onAdd={handleQuickAddMedia} notify={notify} />
       <NotifPanel open={sheet === 'notif'} onClose={() => setSheet(null)} data={notifs} go={goBiz} mobile={mobile} />
-      <SpaceMenu open={menuOpen} onClose={() => setMenuOpen(false)} space={space === 'livre' || space === 'sceno' || space === 'catalogue' ? space : 'thalie'} onPick={pickSpace} profile={profile} images={images} />
+      <SpaceMenu open={menuOpen} onClose={() => setMenuOpen(false)} space={space} onPick={pickSpace} profile={profile} images={images} />
       </div>
     </div>
     </UiContext.Provider>

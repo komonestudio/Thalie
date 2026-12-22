@@ -10,6 +10,7 @@
 <script>
 /* Ouvert à l'intérieur de Thalie : l'en-tête de Thalie remplace celui du Catalogue */
 if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.documentElement.dataset.embed='1';
+if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(location.search))document.documentElement.dataset.vue='reglages';
 /* Thème : celui de Thalie (jour ou nuit) quand le Catalogue est ouvert depuis Thalie */
 (function(){var d=document.documentElement;try{
  var ctx=JSON.parse(localStorage.getItem('sceno.ctx')||'null'),inTh=!!ctx||d.dataset.embed==='1'||/catalogue\.html$/.test(location.pathname),pre=(ctx&&ctx.pre)||'';
@@ -39,6 +40,14 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
   :root[data-embed] .navs{ align-items:flex-start; flex-direction:row; flex-wrap:wrap; }
   :root[data-embed] header.top{ padding-top:14px; justify-content:flex-start; }
   :root[data-embed] body{ background:var(--bg); }
+  /* Ouvert dans les Réglages de Thalie : seulement les réglages de prix, sans menu, à la hauteur de leur contenu */
+  :root[data-vue="reglages"], :root[data-vue="reglages"] body{ background:transparent; height:auto; min-height:0; overflow:hidden; }
+  :root[data-vue="reglages"] header.top, :root[data-vue="reglages"] .subnav, :root[data-vue="reglages"] #view-reglages > h2, :root[data-vue="reglages"] #view-reglages > .sub{ display:none !important; }
+  :root[data-vue="reglages"] .app{ min-height:0; background:transparent; }
+  :root[data-vue="reglages"] #view-reglages{ padding:2px 2px 24px; overflow:visible; }
+  :root[data-vue="reglages"] .card{ border-radius:24px; }
+  .reg-link{ display:inline-flex; margin-top:14px; padding:6px 0; background:none; border:none; color:var(--ink-dim); font:600 13px var(--font-ui); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+  .reg-link:hover{ color:var(--ink); }
 </style>
 <style>
   :root{
@@ -274,7 +283,13 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
   .wrap-scroll{ overflow-x:auto; }
 
   @media (max-width:760px){
-    .split-layout{ grid-template-columns:1fr; }
+    .split-layout{ grid-template-columns:minmax(0,1fr); }
+    .sidebar{ min-width:0; }
+    .model-list{ min-width:0; }
+    .fiche .block{ overflow-x:auto; }
+    table.mat-table input, table.mat-table select{ padding:8px 6px; }
+    table.mat-table td:first-child{ min-width:130px; }
+    table.mat-table th.num{ width:62px !important; }
     .sidebar{ border-right:none; border-bottom:1px solid var(--hairline); flex-direction:row; align-items:center; padding:12px 14px; }
     .sidebar-header{ display:none; }
     .model-list{ flex-direction:row; overflow-x:auto; overflow-y:visible; padding-bottom:4px; }
@@ -383,7 +398,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     .k-grid{ grid-template-columns:repeat(2,1fr); gap:8px; }
     .k-tile{ padding:11px 12px; border-radius:16px; } .k-tile .k-v{ font-size:19px; }
     .q-btn{ flex:1 1 calc(50% - 10px); padding:10px 12px; font-size:12.5px; }
-    .name-row .name-input{ font-size:20px; min-width:0; }
+    .name-row .name-input{ font-size:20px; min-width:0; flex:1 1 calc(100% - 100px); }
     .name-row{ flex-wrap:wrap; }
     table.overview-table .model-name{ white-space:nowrap; }
   }
@@ -421,7 +436,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     .subnav{ flex-wrap:wrap; }
     .subnav .spacer{ display:none; }
   }
-  .field-row3{ display:grid; grid-template-columns:150px 1fr 1fr; gap:12px; }
+  .field-row3{ display:grid; grid-template-columns:130px 1fr 1fr 1fr; gap:12px; }
   @media (max-width:760px){ .field-row3{ grid-template-columns:1fr 1fr; } .field-row3 .field:first-child{ grid-column:1/-1; } }
   .g-sort{ display:inline-flex; align-items:center; gap:8px; font:600 12.5px var(--font-ui); color:var(--ink-dim); }
   .g-sort select{ background:var(--surface); border:1px solid var(--hairline-strong); color:var(--ink); border-radius:999px; padding:7px 12px; font:600 12.5px var(--font-ui); }
@@ -430,6 +445,8 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
   .g-tags{ display:flex; gap:4px; flex-wrap:wrap; margin-top:3px; }
   .g-tag{ font:600 10.5px var(--font-ui); padding:2px 8px; border-radius:999px; background:var(--surface-3); color:var(--ink-dim); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .g-tag.cmd{ background:var(--brass); color:var(--brass-ink); }
+  .g-tag.expo{ background:#D9CCF7; color:#2c2540; }
+  .g-badge.expo{ background:#7B6BB8; }
   .lightbox{ position:fixed; inset:0; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; cursor:zoom-out; }
   .lightbox img{ max-width:100%; max-height:100%; border-radius:6px; }
   @media (max-width:760px){ .card-grid{ grid-template-columns:1fr; } }
@@ -534,6 +551,13 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
   var TH = (function(){ var c = null; try{ c = JSON.parse(localStorage.getItem('sceno.ctx') || 'null'); }catch(e){}
     var on = !!c || document.documentElement.dataset.thalie === '1';
     return { on:on, pre:(c && c.pre) || '', db:(c && c.filesDb) || 'thalie-files' }; })();
+  /* EMB : affiché à l'intérieur de Thalie. VUE_PRIX : affiché dans les Réglages de Thalie. */
+  var EMB = document.documentElement.dataset.embed === '1', VUE_PRIX = document.documentElement.dataset.vue === 'reglages';
+  function toThalie(ou, objet){ window.parent.postMessage({ thalie: ou, objet: objet || '' }, location.origin); }
+  /* Le nom et la ville viennent du Profil de Thalie : une seule saisie pour tous les espaces. */
+  var PROFIL = (function(){ if(!TH.on) return {}; try{ return JSON.parse(localStorage.getItem(TH.pre + 'thalie.profile') || 'null') || {}; }catch(e){ return {}; } })();
+  function certArtiste(){ return state.cert.artiste || (PROFIL.name && PROFIL.name !== 'Artiste' ? PROFIL.name : ''); }
+  function certLieu(){ return state.cert.lieu || PROFIL.location || ''; }
   var STANDALONE_KEY = "atelier-pendentifs-v5";
   var STORAGE_KEY = TH.on ? TH.pre + 'thalie.catalogue' : STANDALONE_KEY;
   var OLD_STORAGE_KEY_V4 = "atelier-pendentifs-v4";
@@ -1239,7 +1263,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     if(state.perles.length === 0){
       var warn = document.createElement('p');
       warn.className = 'block-note';
-      warn.innerHTML = 'Aucune perle dans le catalogue pour l\'instant — <strong>allez d\'abord dans l\'onglet « Catalogue de perles »</strong> pour en créer.';
+      warn.innerHTML = 'Aucune perle dans le catalogue pour l\'instant — <strong>allez d\'abord dans l\'onglet « Mes perles »</strong> pour en créer.';
       compoSection.appendChild(warn);
     } else {
       var compoTable = document.createElement('table');
@@ -1484,6 +1508,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     resultSection.appendChild(tagWrap);
     elFicheContent.appendChild(resultSection);
     updateTag(model, res);
+    elFicheContent.insertAdjacentHTML('beforeend', regLink('g:' + state.goodiesCatId));
   }
 
   function createModel(){
@@ -1512,7 +1537,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     if(state.modeles.length === 0){
       var empty = document.createElement('p');
       empty.className = 'overview-empty';
-      empty.textContent = "Aucun modèle enregistré pour le moment. Passez sur Goodies > Créer pour en créer un.";
+      empty.textContent = "Aucun modèle enregistré pour le moment. Passe par « Mes modèles » pour en créer un.";
       elViewOverview.appendChild(empty);
       return;
     }
@@ -1579,7 +1604,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     if(state.modeles.length === 0){
       var empty = document.createElement('p');
       empty.className = 'overview-empty';
-      empty.textContent = "Aucun modèle créé pour le moment. Passez sur Goodies > Créer pour en créer un, puis renseignez sa quantité en stock ici.";
+      empty.textContent = "Aucun modèle créé pour le moment. Passe par « Mes modèles » pour en créer un, puis indique sa quantité en stock ici.";
       elViewStock.appendChild(empty);
       return;
     }
@@ -1667,7 +1692,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     if(state.modeles.length === 0){
       var empty = document.createElement('p');
       empty.className = 'overview-empty';
-      empty.textContent = "Aucun modèle créé pour le moment. Passez sur Goodies > Créer pour en créer un.";
+      empty.textContent = "Aucun modèle créé pour le moment. Passe par « Mes modèles » pour en créer un.";
       elViewRatios.appendChild(empty);
       return;
     }
@@ -1889,7 +1914,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     return o.dimensions || '';
   }
   function certText(tpl, o, ce){
-    var map = { artiste: state.cert.artiste || '…', titre: o.nom || 'Sans titre', annee: (o.realise || '').slice(0,4) || '…', technique: ce.technique || '…', dimensions: ce.dimensions || '…', acheteur: ce.acheteur || '…', exemplaire: ce.exemplaire || '…', date: frDate(ce.date) };
+    var map = { artiste: certArtiste() || '…', titre: o.nom || 'Sans titre', annee: (o.realise || '').slice(0,4) || '…', technique: ce.technique || '…', dimensions: ce.dimensions || '…', acheteur: ce.acheteur || '…', exemplaire: ce.exemplaire || '…', date: frDate(ce.date) };
     return esc(tpl).replace(/\{(\w+)\}/g, function(m, k){ return map[k] !== undefined ? esc(map[k]) : m; });
   }
   function certHTML(o){
@@ -1897,11 +1922,11 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     var rows = [['Titre', o.nom || 'Sans titre'], ['Technique', ce.technique], ['Dimensions', ce.dimensions], ['Année de réalisation', (o.realise || '').slice(0,4)]];
     if(print) rows.push(['Exemplaire', ce.exemplaire]);
     rows.push(['Acquéreur', ce.acheteur]);
-    return '<div class="cert"><div class="cert-in"><div class="cert-ttl">' + esc(c.titre) + '</div><div class="cert-art">' + esc(c.artiste) + '</div>' +
+    return '<div class="cert"><div class="cert-in"><div class="cert-ttl">' + esc(c.titre) + '</div><div class="cert-art">' + esc(certArtiste()) + '</div>' +
       '<div class="cert-img"><img data-certimg alt=""></div>' +
       '<p class="cert-body">' + certText(print ? c.textePrint : c.texte, o, ce) + '</p>' +
       '<table class="cert-tab">' + rows.filter(function(r){ return r[1]; }).map(function(r){ return '<tr><th>' + r[0] + '</th><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table>' +
-      '<div class="cert-sign"><div>' + (c.lieu ? 'Fait à ' + esc(c.lieu) + ', le ' : 'Le ') + esc(frDate(ce.date)) + '</div><div class="cert-sig"><img data-certsig alt="" style="display:none"></div><div class="cert-line">' + esc(c.artiste) + '</div></div>' +
+      '<div class="cert-sign"><div>' + (certLieu() ? 'Fait à ' + esc(certLieu()) + ', le ' : 'Le ') + esc(frDate(ce.date)) + '</div><div class="cert-sig"><img data-certsig alt="" style="display:none"></div><div class="cert-line">' + esc(certArtiste()) + '</div></div>' +
       '<div class="cert-foot"><span>N° ' + esc(ce.numero) + '</span><span>' + esc(c.mentions) + '</span></div></div></div>';
   }
   function certLoadImgs(o, root){
@@ -1926,7 +1951,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
       fld('Numéro', 'numero') + fld('Date du certificat', 'date', 'date') + fld('Acquéreur', 'acheteur') + fld('Technique (ex. huile sur toile)', 'technique') + fld('Dimensions', 'dimensions') +
       (print ? fld('Exemplaire (ex. 3 / 10)', 'exemplaire') : '') +
       '<div class="toolbar" style="margin:6px 0 0"><button class="new-btn" style="width:auto" data-do="print">Imprimer / enregistrer en PDF</button><button class="icon-btn" data-do="close">Fermer</button></div>' +
-      '<p class="hint">Dans la fenêtre d\'impression, choisissez « Enregistrer au format PDF » pour en garder un fichier. Le certificat reste aussi enregistré dans la fiche. Nom, texte et signature se règlent dans Réglages.</p></div>' +
+      '<p class="hint">Dans la fenêtre d\'impression, choisissez « Enregistrer au format PDF » pour en garder un fichier. Le certificat reste aussi enregistré dans la fiche. ' + (EMB ? 'Le nom et la ville viennent de ton Profil ; le texte et la signature se règlent dans les Réglages de Thalie.' : 'Nom, texte et signature se règlent dans Réglages.') + '</p></div>' +
       '<div class="cert-print" id="cert-prev"></div>';
     document.body.appendChild(ov);
     var prev = ov.querySelector('#cert-prev');
@@ -2094,12 +2119,13 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
       '<div class="field"><label>Description</label><textarea data-f="description" rows="3">' + esc(o.description) + '</textarea></div>' +
       '<div class="field-row3"><div class="field"><label>Année de réalisation</label><input type="number" inputmode="numeric" min="1900" max="2100" step="1" placeholder="' + new Date().getFullYear() + '" data-f="realise" value="' + esc((o.realise || '').slice(0,4)) + '"></div>' +
       '<div class="field"><label>Série</label><input type="text" list="dl-series" data-f="serie" placeholder="ex. Marées" value="' + esc(o.serie || '') + '"></div>' +
-      '<div class="field"><label>Commande</label><input type="text" list="dl-commandes" data-f="commande" placeholder="Client ou projet, sinon vide" value="' + esc(o.commande || '') + '"></div></div>' + listsHTML() +
+      '<div class="field"><label>Commande</label><input type="text" list="dl-commandes" data-f="commande" placeholder="Client ou projet, sinon vide" value="' + esc(o.commande || '') + '"></div>' +
+      '<div class="field"><label>En exposition</label><input type="text" list="dl-expos" data-f="expo" placeholder="Lieu ou salon, sinon vide" value="' + esc(o.expo || '') + '"></div></div>' + listsHTML() +
       '<div class="toolbar" style="margin:0"><label class="icon-btn" style="cursor:pointer">' + (o.image ? 'Changer l\'image' : '+ Ajouter une image') + '<input type="file" accept="image/*" data-imgfile hidden></label>' + (TH.on ? '<button class="icon-btn" data-thpick>Depuis l\'Atelier</button>' : '') + (o.image ? '<button class="icon-btn danger" data-rmimg>Retirer l\'image</button>' : '') + (TH.on && o.image ? '<button class="icon-btn" data-thsend title="Pour préparer un post ou une candidature">' + (o.thSent ? 'Renvoyer dans l\'Atelier' : 'Envoyer dans l\'Atelier') + '</button>' : '') + '</div></div></div>' +
       '<div class="card-grid"><div>' +
       (on(K,'materiaux') ? '<h4>' + esc(lbl(K,'materiaux', print ? 'Coûts par exemplaire' : 'Matériaux utilisés')) + '</h4>' + mats + '<button class="add-row-btn" data-addm>+ Ajouter un matériau</button>' : '') +
       '<div class="field-grid" style="margin-top:16px">' +
-      (meth === 'cote' ? f('Longueur (cm)', 'longueur', 'number') + f('Largeur (cm)', 'largeur', 'number') + f('Coefficient (€ / cm)', 'coefficient', 'number', 'Cote de l\'artiste · vide = valeur des Réglages')
+      (meth === 'cote' ? f('Longueur (cm)', 'longueur', 'number') + f('Largeur (cm)', 'largeur', 'number') + f('Coefficient (€ / cm)', 'coefficient', 'number', 'Cote de l\'artiste · vide = valeur de tes réglages de prix')
         : meth === 'taille' ? '<div class="field"><label>Format</label><select data-f="format">' + RGc.formats.map(function(x){ return '<option value="' + x.id + '"' + (o.format === x.id ? ' selected' : '') + '>' + esc(x.nom) + ' — ' + fmtEUR(num(x.prix)) + '</option>'; }).join('') + '<option value="autre"' + (o.format === 'autre' ? ' selected' : '') + '>Autre format</option></select></div>' + (o.format === 'autre' ? f('Prix de ce format (€)', 'prixTaille', 'number') : '')
         : f('Dimensions', 'dimensions', 'text')) +
       (print ? nf('impression', 'Coût d\'impression du tirage (€)', 'coutImpression', 'number', 'Total payé à l\'imprimeur') + f('Taille du tirage (ex.)', 'quantite', 'number') : '') +
@@ -2107,8 +2133,19 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
       RGc.custom.map(function(c){ return '<div class="field"><label>' + esc(c.label) + (c.type === 'pct' ? ' (% du coût)' : ' (€)') + '</label><input data-x="' + c.id + '" type="number" min="0" step="0.01" value="' + esc((o.extras||{})[c.id] || 0) + '"></div>'; }).join('') +
       (meth === 'cout' ? f('Marge visée (%)', 'margeCible', 'number') : '') +
       '</div>' + (on(K,'atelier') ? '<label class="radio-option" style="margin-top:14px"><input type="checkbox" data-f="inclureAtelier"' + (o.inclureAtelier ? ' checked' : '') + '> ' + esc(lbl(K,'atelier','Inclure une quote-part des frais d\'atelier')) + '</label>' : '') +
-      '</div><div class="res">' + resHTML(o) + '</div></div>' + (o.vente ? saleHTML(o) : '') + '</div>';
+      regLink(K) + '</div><div class="res">' + resHTML(o) + '</div></div>' + (o.vente ? saleHTML(o) : '') + '</div>';
   }
+  /* Raccourci depuis une fiche vers les réglages de prix de cet objet. */
+  function regLink(key){ return '<div><button type="button" class="reg-link" data-reg="' + esc(key) + '">Changer la façon de calculer ce prix</button></div>'; }
+  var REPRISE = 'catalogue.reprise';
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-reg]'); if(!b) return;
+    if(EMB){
+      /* au retour des Réglages de Thalie, on retrouve la fiche ouverte */
+      try{ sessionStorage.setItem(REPRISE, JSON.stringify({ tab: currentTab, cat: currentCat, open: oeuvreOpen, at: Date.now() })); }catch(err){}
+      toThalie('prix', b.dataset.reg);
+    } else { regKey = b.dataset.reg; currentTab = 'reglages'; switchTab(); window.scrollTo(0, 0); }
+  });
   function renderOeuvres(){
     ensureState();
     var el = elViewOeuvres;
@@ -2125,7 +2162,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
       el.innerHTML = '<h2>' + esc(catName(currentCat)) + '</h2><p class="sub">' + (nb ? nb + ' fiche' + (nb > 1 ? 's' : '') + ' · ' + (nb - nv) + ' disponible' + (nb - nv > 1 ? 's' : '') + ' · ' + nv + ' vendue' + (nv > 1 ? 's' : '') + '. Touchez une fiche pour l\'ouvrir.' : 'Créez une première fiche : son prix se calcule tout seul.') + '</p>' +
         '<div class="g-tools"><input class="g-search" id="g-search" type="search" placeholder="Rechercher un titre, une taille…" value="' + esc(oeuvreQ) + '"><div class="chips">' +
         [['tous','Tout'],['dispo','Disponibles'],['vendus','Vendues']].map(function(c){ return '<button data-gf="' + c[0] + '" class="' + (oeuvreFilter === c[0] ? 'on' : '') + '">' + c[1] + '</button>'; }).join('') + '</div>' +
-        '<label class="g-sort">Ranger par <select id="g-group">' + [['aucun','Plus récentes'],['serie','Série'],['commande','Commande'],['annee','Année']].map(function(c){ return '<option value="' + c[0] + '"' + (oeuvreGroup === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="g-sort">Ranger par <select id="g-group">' + [['aucun','Plus récentes'],['serie','Série'],['commande','Commande'],['expo','En exposition'],['annee','Année']].map(function(c){ return '<option value="' + c[0] + '"' + (oeuvreGroup === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select></label>' +
         (isBuiltin(currentCat) ? '' : '<button class="icon-btn" id="cat-rename">Renommer la catégorie</button><button class="icon-btn danger" id="cat-del">Supprimer la catégorie</button>') + '</div>' +
         '<div class="gallery" id="gallery"></div>';
       renderGallery();
@@ -2401,8 +2438,9 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
       (list.length ? '<div class="stats"><div class="tag small"><div class="label">Total ' + depYear + '</div><div class="price">' + fmtEUR(tot) + '</div><div class="cost-detail">' + catTxt + '</div></div>' +
         '<div class="tag small"><div class="label">Par usage</div><div class="cost-detail" style="border:0;margin:0;padding:0;font-size:13.5px;color:var(--ink-dim)">' + useTxt + '</div></div></div>' + rows.join('')
         : '<p class="overview-empty">Aucune dépense en ' + depYear + '. Ajoutez un premier ticket.</p>') +
+      (EMB ? '<div class="toolbar" style="margin-top:34px"><button class="icon-btn" data-sauv>Sauvegarder mes données</button></div><p class="hint">Le Catalogue est compris dans la sauvegarde de Thalie, avec ses photos et ses tickets.</p>' :
       '<div class="toolbar" style="margin-top:34px"><button class="icon-btn" id="exp-data">Exporter une sauvegarde</button><label class="icon-btn" style="cursor:pointer">Importer une sauvegarde<input type="file" accept=".json" id="imp-data" hidden></label></div>' +
-      '<p class="hint">La sauvegarde contient les prix, œuvres et dépenses ; les photos de tickets restent dans ce navigateur.</p>';
+      '<p class="hint">La sauvegarde contient les prix, œuvres et dépenses ; les photos de tickets restent dans ce navigateur.</p>');
     if(draft && draft.blob){ var im = document.getElementById('dep-prev'); if(im){ im.src = URL.createObjectURL(draft.blob); im.style.display = 'block'; } }
   }
   elViewDepenses.addEventListener('input', function(e){
@@ -2427,7 +2465,8 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
   });
   elViewDepenses.addEventListener('click', function(e){
     var t = e.target;
-    if(t.id === 'dep-manual'){ startDraft(null); }
+    if(t.hasAttribute('data-sauv')){ toThalie('sauvegarde'); }
+    else if(t.id === 'dep-manual'){ startDraft(null); }
     else if(t.id === 'dep-cancel'){ draft = null; renderDepenses(); }
     else if(t.id === 'dep-save'){
       if(!draft.date || !num(draft.montant)){ alert('Indiquez au moins la date et le montant.'); return; }
@@ -2497,8 +2536,9 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
       return '<div class="nrow cust"><button class="rm-btn" data-rmc="' + i + '" title="Supprimer">✕</button><input type="text" data-cl="' + i + '" value="' + esc(c.label) + '"><select data-ct="' + i + '"><option value="eur"' + (c.type === 'pct' ? '' : ' selected') + '>Montant fixe (€)</option><option value="pct"' + (c.type === 'pct' ? ' selected' : '') + '>% du coût de revient</option></select></div>';
     }).join('');
     var cc = state.cert;
-    function cf(label, k){ return '<div class="field"><label>' + label + '</label><input type="text" data-c="' + k + '" value="' + esc(cc[k]) + '"></div>'; }
-    var certCard = '<div class="card"><h4>Modèle de certificat d\'authenticité</h4><div class="field-grid">' + cf('Nom de l\'artiste', 'artiste') + cf('Titre du certificat', 'titre') + cf('Lieu de signature', 'lieu') + cf('Préfixe de numérotation', 'prefixe') + '</div>' +
+    function cf(label, k, auto){ return '<div class="field"><label>' + label + '</label><input type="text" data-c="' + k + '" value="' + esc(cc[k]) + '"' + (auto ? ' placeholder="' + esc(auto) + '"' : '') + '>' + (auto ? '<span class="hint">Vide = repris de ton Profil</span>' : '') + '</div>'; }
+    var pNom = PROFIL.name && PROFIL.name !== 'Artiste' ? PROFIL.name : '';
+    var certCard = '<div class="card"><h4>Modèle de certificat d\'authenticité</h4><div class="field-grid">' + cf('Nom de l\'artiste', 'artiste', pNom) + cf('Titre du certificat', 'titre') + cf('Lieu de signature', 'lieu', PROFIL.location) + cf('Préfixe de numérotation', 'prefixe') + '</div>' +
       '<div class="field" style="margin-top:14px"><label>Texte (toiles et pièces uniques)</label><textarea data-c="texte" rows="3">' + esc(cc.texte) + '</textarea></div>' +
       '<div class="field" style="margin-top:14px"><label>Texte (prints)</label><textarea data-c="textePrint" rows="3">' + esc(cc.textePrint) + '</textarea><span class="hint">Mots remplaçables : {artiste} {titre} {annee} {technique} {dimensions} {acheteur} {exemplaire} {date}</span></div>' +
       '<div class="field" style="margin-top:14px"><label>Mentions en bas de page (contact, site, SIRET…)</label><input type="text" data-c="mentions" value="' + esc(cc.mentions) + '"></div>' +
@@ -2511,14 +2551,14 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
       (R.methode === 'cote' ? '<div class="field" style="margin-top:14px;max-width:340px"><label>Coefficient par défaut : cote de l\'artiste (€ par cm)</label><input type="number" min="0" step="0.01" data-coef="1" value="' + esc(R.coef) + '"><span class="hint">Modifiable pour chaque œuvre.</span></div>' : '') +
       (R.methode === 'taille' ? '<h4 style="margin:16px 0 6px">Prix selon la taille</h4>' + R.formats.map(function(x, i){ return '<div class="nrow"><button class="rm-btn" data-rmf="' + i + '" title="Supprimer">✕</button><input type="text" data-fn="' + i + '" value="' + esc(x.nom) + '"><input type="number" min="0" step="0.01" data-fp="' + i + '" value="' + esc(x.prix) + '"></div>'; }).join('') + '<button class="add-row-btn" id="fmt-add">+ Ajouter un format</button>' : '') + '</div>';
     elViewReglages.innerHTML =
-      '<h2>Réglages</h2><p class="sub">Choisissez comment le prix se calcule pour chaque objet vendu.</p>' +
+      '<h2>Réglages</h2><p class="sub">Choisis comment le prix se calcule pour chaque objet vendu.</p>' +
       '<div class="card"><h4>Réglages généraux</h4><div class="field-grid">' + gf('Taux horaire (€ / h)', 'tauxHoraire', '0.5') + gf('Marge par défaut (%)', 'margeDefaut', '1') + gf('Prix de l\'argile (€ / kg)', 'prixArgileKg', '0.01') + gf('Pièces produites par mois (pour la quote-part d\'atelier)', 'piecesParMois', '1') +
       '<div class="field"><label>Arrondi du prix</label><select data-g="harmoMode"><option value="demi"' + (s.harmoMode === 'euro' ? '' : ' selected') + '>Au 0,50 € près</option><option value="euro"' + (s.harmoMode === 'euro' ? ' selected' : '') + '>À l\'euro rond</option></select></div></div></div>' +
       certCard + '<h4 style="margin:0 0 10px;color:var(--ink-dim)">Notions de calcul par objet vendu</h4>' +
       '<div class="chips">' + ch.map(function(c){ return '<button class="chip' + (c.key === regKey ? ' active' : '') + '" data-key="' + esc(c.key) + '">' + esc(c.nom) + '</button>'; }).join('') + '</div>' +
-      methCard + '<div class="card"><p class="hint" style="margin:0 0 8px">Décochez ce qui ne concerne pas « ' + esc(cur.nom) + ' » : la notion disparaît de la fiche et du calcul. La marge reste toujours appliquée.</p>' + rows + '</div>' +
+      methCard + '<div class="card"><p class="hint" style="margin:0 0 8px">Décoche ce qui ne concerne pas « ' + esc(cur.nom) + ' » : la notion disparaît de la fiche et du calcul. La marge reste toujours appliquée.</p>' + rows + '</div>' +
       '<div class="card"><h4>Notions ajoutées</h4>' + (cust || '<p class="hint" style="margin:0 0 8px">Aucune pour l\'instant (exemple : droits d\'auteur, frais de salon, certificat).</p>') + '<button class="add-row-btn" id="rg-add">+ Ajouter une notion</button></div>' +
-      '<div class="toolbar" style="margin-top:30px"><button class="icon-btn danger" id="reset-all">Réinitialiser toutes les données</button></div>';
+      '<div class="toolbar" style="margin-top:30px"><button class="icon-btn danger" id="reset-all">' + (VUE_PRIX ? 'Vider le Catalogue' : 'Réinitialiser toutes les données') + '</button></div>';
     loadSigPreview();
   }
   elViewReglages.addEventListener('input', function(e){
@@ -2539,7 +2579,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     if(t.dataset.key){ regKey = t.dataset.key; renderReglages(); }
     else if(t.id === 'sig-rm'){ dbDo('readwrite', function(s){ return s.delete('sig'); }).then(function(){ renderReglages(); }).catch(function(){}); }
     else if(t.id === 'reset-all'){
-      if(!confirm('Réinitialiser toutes les données (perles, goodies, œuvres, dépenses et réglages) ? Cette action est définitive.')) return;
+      if(!confirm((VUE_PRIX ? 'Vider tout le Catalogue' : 'Réinitialiser toutes les données') + ' (perles, goodies, œuvres, dépenses et réglages) ? Cette action est définitive.')) return;
       state = defaultState(); state.perles = defaultPerleSet(); ensureState(); saveState();
       dbDo('readwrite', function(s){ return s.clear(); }).catch(function(){});
       switchTab();
@@ -2559,7 +2599,10 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
   });
 
   /* ---------------- navigation : catégories + outils ---------------- */
-  var TOOLS = [['accueil','Accueil'],['stock','Stock'],['ventes','Ventes'],['depenses','Dépenses'],['overview','Chiffres'],['reglages','Réglages']];
+  var TOOLS = [['accueil','Accueil'],['ventes','Ventes'],['depenses','Dépenses'],['reglages','Réglages']];
+  /* Tout ce qui ne concerne que les goodies est rangé sous Goodies. */
+  var GOODIES_TABS = [['fiche','modeles','Mes modèles','Composer et chiffrer tes goodies'],['catalogue','perles','Mes perles','Le matériel de base : perles, argile, temps'],['stock','stock','Stock','Quantités restantes et valeur du stock'],['overview','overview','Chiffres','Prix, coûts et marges de tes goodies']];
+  function inGoodies(){ return currentTab === 'ratios' || GOODIES_TABS.some(function(k){ return k[0] === currentTab; }); }
   var currentCat = 'goodies';
   function isBuiltin(c){ return c === 'unique' || c === 'print'; }
   function topCats(){ return [{id:'unique',nom:'Toile'},{id:'print',nom:'Print'},{id:'goodies',nom:'Goodies'}].concat(state.catsOeuvres); }
@@ -2597,7 +2640,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
   function renderNav(){
     if(!topCats().some(function(k){ return k.id === currentCat; })) currentCat = 'unique';
     var c = document.getElementById('nav-cats'), t = document.getElementById('nav-tools'), h = document.getElementById('nav-home');
-    var inCat = currentTab === 'oeuvres' || currentTab === 'fiche' || currentTab === 'catalogue';
+    var inCat = currentTab === 'oeuvres' || inGoodies();
     c.innerHTML = ''; t.innerHTML = ''; h.innerHTML = '';
     navBtn(h, 'accueil', 'Accueil', currentTab === 'accueil', function(){ currentTab = 'accueil'; switchTab(); });
     var PLUR = { unique:'Toiles', print:'Prints', goodies:'Goodies' };
@@ -2612,17 +2655,25 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
       var n = prompt('Nom de la nouvelle catégorie (ex. Dessin, Carte postale…)');
       if(n && n.trim()){ var k = {id:genId(), nom:n.trim()}; state.catsOeuvres.push(k); saveState(); currentCat = k.id; currentTab = 'oeuvres'; switchTab(); }
     }, 'Ajouter une catégorie de produits', 'add');
-    TOOLS.forEach(function(k){ if(k[0] === 'accueil') return; navBtn(t, k[0], k[1], currentTab === k[0] || (k[0] === 'overview' && currentTab === 'ratios'), function(){ currentTab = k[0]; switchTab(); }); });
+    /* dans Thalie, les réglages de prix sont avec les autres Réglages */
+    TOOLS.forEach(function(k){ if(k[0] === 'accueil' || (EMB && k[0] === 'reglages')) return; navBtn(t, k[0], k[1], currentTab === k[0], function(){ currentTab = k[0]; switchTab(); }); });
     /* sur téléphone, le menu défile : on garde l'onglet actif en vue */
     var onB = document.querySelector('.nav-bar .nav-it.on'), bar = document.querySelector('.nav-bar');
     if(onB && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, onB.offsetLeft - bar.clientWidth / 2 + onB.offsetWidth / 2);
   }
   function renderGoodiesNav(){
     var el = document.getElementById('goodies-nav');
-    var show = currentCat === 'goodies' && (currentTab === 'fiche' || currentTab === 'catalogue');
+    var show = inGoodies();
     el.style.display = show ? 'flex' : 'none';
     if(!show) return;
-    el.innerHTML = '<span class="sub-cap">Collections</span>';
+    el.innerHTML = '';
+    var seg = document.createElement('div'); seg.className = 'nav-items'; el.appendChild(seg);
+    GOODIES_TABS.forEach(function(k){
+      navBtn(seg, k[1], k[2], currentTab === k[0] || (k[0] === 'overview' && currentTab === 'ratios'), function(){ currentTab = k[0]; switchTab(); }, k[3]);
+    });
+    /* le stock et les chiffres portent sur toutes les collections */
+    if(currentTab !== 'fiche' && currentTab !== 'catalogue') return;
+    el.insertAdjacentHTML('beforeend', '<span class="sub-cap">Collections</span>');
     state.goodiesCats.forEach(function(g){
       mk(el, g.nom, 'chip' + (g.id === state.goodiesCatId ? ' active' : ''), function(){
         state.goodiesCatId = g.id;
@@ -2645,11 +2696,6 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
       state.goodiesCats = state.goodiesCats.filter(function(x){ return x.id !== g.id; });
       state.goodiesCatId = state.goodiesCats[0].id; state.selectedId = null; saveState(); switchTab();
     }, 'Supprimer cette catégorie');
-    var sp = document.createElement('span'); sp.className = 'spacer'; el.appendChild(sp);
-    var seg = document.createElement('div'); seg.className = 'nav-items'; el.appendChild(seg);
-    [['fiche','modeles','Mes modèles','Composer et chiffrer tes goodies'],['catalogue','perles','Mes perles','Le matériel de base : perles, argile, temps']].forEach(function(k){
-      navBtn(seg, k[1], k[2], currentTab === k[0], function(){ currentTab = k[0]; switchTab(); }, k[3]);
-    });
   }
 
 
@@ -2713,13 +2759,15 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
   function distinct(key){ var m = {}; state.oeuvres.forEach(function(o){ var v = (o[key] || '').trim(); if(v) m[v] = 1; }); return Object.keys(m).sort(function(a,b){ return a.localeCompare(b, 'fr'); }); }
   function listsHTML(){
     return '<datalist id="dl-series">' + distinct('serie').map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' +
-      '<datalist id="dl-commandes">' + distinct('commande').map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>';
+      '<datalist id="dl-commandes">' + distinct('commande').map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' +
+      '<datalist id="dl-expos">' + distinct('expo').map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>';
   }
   var oeuvreGroup = 'aucun';
   function groupKey(o){
     if(oeuvreGroup === 'serie') return (o.serie || '').trim() || 'Hors série';
     if(oeuvreGroup === 'commande') return (o.commande || '').trim() || 'Sans commande';
     if(oeuvreGroup === 'annee') return (o.realise || '').slice(0,4) || 'Année non précisée';
+    if(oeuvreGroup === 'expo') return (o.expo || '').trim() || 'Pas en exposition';
     return '';
   }
 
@@ -2732,15 +2780,15 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     return catItems().filter(function(o){
       if(oeuvreFilter === 'dispo' && o.vente) return false;
       if(oeuvreFilter === 'vendus' && !o.vente) return false;
-      return !q || ((o.nom || '') + ' ' + (o.description || '') + ' ' + oeuvreDims(o) + ' ' + (o.serie || '') + ' ' + (o.commande || '') + ' ' + (o.realise || '')).toLowerCase().indexOf(q) > -1;
+      return !q || ((o.nom || '') + ' ' + (o.description || '') + ' ' + oeuvreDims(o) + ' ' + (o.serie || '') + ' ' + (o.commande || '') + ' ' + (o.expo || '') + ' ' + (o.realise || '')).toLowerCase().indexOf(q) > -1;
     });
   }
   function galleryCardHTML(o){
     return '<div class="g-card" data-open="' + o.id + '" role="button" tabindex="0">' +
       '<div class="g-img">' + (o.image ? '<img alt="" data-th="' + o.id + '">' : '<span class="ph-ico">🖼️</span>Pas encore de photo') + '</div>' +
-      '<span class="g-badge' + (o.vente ? ' sold' : '') + '">' + (o.vente ? 'Vendue' : o.type === 'print' ? num(o.quantite) + ' ex.' : 'Disponible') + '</span>' +
+      '<span class="g-badge' + (o.vente ? ' sold' : o.expo ? ' expo' : '') + '">' + (o.vente ? 'Vendue' : o.type === 'print' ? num(o.quantite) + ' ex.' : o.expo ? 'En exposition' : 'Disponible') + '</span>' +
       (o.vente ? '' : '<button class="g-quick" data-quicksell="' + o.id + '" title="Enregistrer la vente au prix conseillé">Vendu ✓</button>') +
-      '<div class="g-body"><div class="g-name">' + esc(o.nom || 'Sans titre') + '</div><div class="g-meta">' + esc([oeuvreDims(o) || catName(o.cat), (o.realise || '').slice(0,4)].filter(Boolean).join(' · ')) + '</div>' + (o.serie || o.commande ? '<div class="g-tags">' + (o.serie ? '<span class="g-tag">' + esc(o.serie) + '</span>' : '') + (o.commande ? '<span class="g-tag cmd">Commande · ' + esc(o.commande) + '</span>' : '') + '</div>' : '') + '<div class="g-price">' + fmtEUR(oeuvrePrix(o)) + '</div></div></div>';
+      '<div class="g-body"><div class="g-name">' + esc(o.nom || 'Sans titre') + '</div><div class="g-meta">' + esc([oeuvreDims(o) || catName(o.cat), (o.realise || '').slice(0,4)].filter(Boolean).join(' · ')) + '</div>' + (o.serie || o.commande || (o.expo && !o.vente) ? '<div class="g-tags">' + (o.serie ? '<span class="g-tag">' + esc(o.serie) + '</span>' : '') + (o.commande ? '<span class="g-tag cmd">Commande · ' + esc(o.commande) + '</span>' : '') + (o.expo && !o.vente ? '<span class="g-tag expo">Expo · ' + esc(o.expo) + '</span>' : '') + '</div>' : '') + '<div class="g-price">' + fmtEUR(oeuvrePrix(o)) + '</div></div></div>';
   }
   function renderGallery(){
     var g = document.getElementById('gallery'); if(!g) return;
@@ -2750,7 +2798,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
     else {
       var groups = {}, order = [];
       L.forEach(function(o){ var k = groupKey(o); if(!groups[k]){ groups[k] = []; order.push(k); } groups[k].push(o); });
-      var last = { serie:'Hors série', commande:'Sans commande', annee:'Année non précisée' }[oeuvreGroup];
+      var last = { serie:'Hors série', commande:'Sans commande', annee:'Année non précisée', expo:'Pas en exposition' }[oeuvreGroup];
       order.sort(function(a,b){ if(a === last) return 1; if(b === last) return -1; return oeuvreGroup === 'annee' ? b.localeCompare(a) : a.localeCompare(b, 'fr'); });
       g.innerHTML = '<div style="grid-column:1/-1"><button class="new-btn" style="width:auto" id="new-item">＋ ' + label + '</button></div>' + order.map(function(k){
         var arr = groups[k], nv = arr.filter(function(o){ return o.vente; }).length, tot = arr.reduce(function(s,o){ return s + (o.vente ? num(o.vente.prix) : 0); }, 0);
@@ -2820,6 +2868,7 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
 
   function switchTab(){
     ensureState();
+    if(inGoodies()) currentCat = 'goodies';
     var views = { accueil:[elViewAccueil,'block'], catalogue:[elViewCatalogue,'grid'], fiche:[elViewFiche,'grid'], overview:[elViewOverview,'block'], stock:[elViewStock,'block'], ratios:[elViewRatios,'block'], oeuvres:[elViewOeuvres,'block'], reglages:[elViewReglages,'block'], ventes:[elViewVentes,'block'], depenses:[elViewDepenses,'block'] };
     Object.keys(views).forEach(function(k){ views[k][0].style.display = currentTab === k ? views[k][1] : 'none'; });
     if(currentTab === 'overview') elViewRatios.style.display = 'block';
@@ -2843,6 +2892,15 @@ if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.docu
   renderStrip();
   if(state.modeles.length && !state.selectedId) state.selectedId = state.modeles[0].id;
   if(state.perles.length && !state.selectedPerleId) state.selectedPerleId = state.perles[0].id;
+  if(VUE_PRIX){
+    currentTab = 'reglages';
+    try{ regKey = new URLSearchParams(location.search).get('objet') || null; }catch(e){}
+  } else if(EMB){
+    try{
+      var rep = JSON.parse(sessionStorage.getItem(REPRISE) || 'null'); sessionStorage.removeItem(REPRISE);
+      if(rep && Date.now() - rep.at < 30 * 60000){ currentTab = rep.tab; currentCat = rep.cat; oeuvreOpen = rep.open; }
+    }catch(e){}
+  }
   switchTab();
 })();
 </script>

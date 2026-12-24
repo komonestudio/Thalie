@@ -115,6 +115,7 @@ const BarChart = makeIcon('BarChart3', 'BarChart');
 const Camera = makeIcon('Camera');
 const Cuboid = makeIcon('Box', 'Cuboid', 'Package');
 const PriceTag = makeIcon('Tag', 'Tags', 'Ticket');
+const PortfolioIcon = makeIcon('BookImage', 'GalleryVerticalEnd', 'Images', 'Image');
 const MenuIcon = makeIcon('Menu', 'AlignJustify');
 const Mic = makeIcon('Mic');
 const LayoutIcon = makeIcon('PanelsTopLeft', 'LayoutTemplate', 'Layout');
@@ -1443,7 +1444,8 @@ const SPACES = () => [
   ['thalie', 'Side Business', Briefcase, 'Atelier, posts, réseau et open calls', 'var(--p-peach)'],
   ['livre', 'Statut Artiste Auteur', BookOpen, 'Dates, démarches et pages pratiques', 'var(--p-lav)'],
   ['sceno', 'Scénographie 3D', Cuboid, 'Tes œuvres mises en scène dans une salle', 'var(--p-mint)'],
-  ['catalogue', 'Catalogue', PriceTag, 'Œuvres, stock, prix, ventes et dépenses', 'var(--p-butter)']
+  ['catalogue', 'Catalogue', PriceTag, 'Œuvres, stock, prix, ventes et dépenses', 'var(--p-butter)'],
+  ['portfolio', 'Portfolio', PortfolioIcon, 'Tes portfolios en PDF, à partir du Catalogue', 'var(--p-blue)']
 ];
 const spaceOf = (id) => SPACES().find(x => x[0] === id) || SPACES()[0];
 const spaceLabel = (id) => (id === 'accueil' ? 'Menu' : id === 'profil' ? 'Profil et réglages' : spaceOf(id)[1]);
@@ -1595,7 +1597,7 @@ function MoreSheet({ open, onClose, go, backup }) {
 // Tout ce qui te concerne et tout ce qui se règle, pour tous les espaces de Thalie.
 const PROFILE_TABS = [['profile', 'Profil', User], ['situation', 'Ma situation', BookOpen], ['settings', 'Réglages', Sliders], ['cloud', 'Sauvegarde', ShieldCheck]];
 const isProfilTab = (t) => PROFILE_TABS.some(x => x[0] === t);
-const RETOUR_VERS = { accueil: 'Accueil', thalie: 'Side Business', livre: 'Statut Artiste Auteur', sceno: 'Scénographie 3D', catalogue: 'Catalogue' };
+const RETOUR_VERS = { accueil: 'Accueil', thalie: 'Side Business', livre: 'Statut Artiste Auteur', sceno: 'Scénographie 3D', catalogue: 'Catalogue', portfolio: 'Portfolio' };
 function ProfileTabs({ tab, go, backupDue, from, onBack }) {
   return (
     <div className="pf-bar">
@@ -3652,7 +3654,7 @@ async function readZip(file) {
   return { get, meta: (name) => map[name] };
 }
 
-const BACKUP_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue'];
+const BACKUP_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue', 'portfolios'];
 
 const listFiles = async () => {
   const db = await openFilesDb();
@@ -5412,7 +5414,7 @@ const FB_CONFIG = {
   messagingSenderId: "71278820077",
   appId: "1:71278820077:web:d6bd73aa303f2daf50eae4"
 };
-const SYNC_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'widgets.home', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue'];
+const SYNC_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'widgets.home', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue', 'portfolios'];
 const lsGet = (k) => { try { return window.localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { window.localStorage.setItem(k, v); } catch (e) { /* stockage plein */ } };
 
@@ -5462,6 +5464,7 @@ const Cloud = (() => {
       state.available = true;
       auth.onAuthStateChanged((u) => {
         if (u) applyScope(u.uid);
+        window.THALIE_UID = u ? u.uid : ''; // lu par la garde du Catalogue, de la Scénographie et de Portfolio
         set({ ready: true, user: u ? { uid: u.uid, name: u.displayName || u.email || 'Compte Google', email: u.email || '' } : null, status: u ? 'idle' : 'off', msg: '' });
         if (u) sync();
       });
@@ -5523,11 +5526,13 @@ const Cloud = (() => {
 
   // Fichiers référencés par les listes (médias, documents, PDF d'appels) + images de profil.
   const neededFileKeys = () => {
-    const keys = new Set(['img:avatar', 'img:logo', 'img:cover', 'img:hero', 'img:bg']);
+    const keys = new Set(['img:avatar', 'img:logo', 'img:cover', 'img:hero', 'img:bg', 'img:portrait']);
     const read = (k) => { try { return JSON.parse(lsGet('thalie.' + k) || '[]'); } catch (e) { return []; } };
     read('media').forEach(m => { if (m && m.fileId) keys.add(m.fileId); });
     read('documents').forEach(d => { if (d && d.fileId) keys.add(d.fileId); });
     read('opencalls').forEach(o => { if (o && o.callPdf && o.callPdf.fileId) keys.add(o.callPdf.fileId); });
+    // photos des pages ajoutées dans Portfolio
+    (read('portfolios').list || []).forEach(p => ((p && p.plus) || []).forEach(x => { if (x && x.photo) keys.add(x.photo); }));
     return keys;
   };
   // Photos : réduites puis gardées dans Firestore (gratuit, sans Storage). Vidéos et PDF restent sur l'appareil / dans le .zip.
@@ -6355,6 +6360,7 @@ button.hm-alert:hover{background:#fff}
 .hm-app.a-livre>span{background:linear-gradient(160deg,var(--p-lav),var(--p-pink))}
 .hm-app.a-sceno>span{background:linear-gradient(160deg,var(--p-mint),var(--p-blue))}
 .hm-app.a-catalogue>span{background:linear-gradient(160deg,var(--p-peach),var(--p-butter))}
+.hm-app.a-portfolio>span{background:linear-gradient(160deg,var(--p-blue),var(--p-lav))}
 .hm-app svg{position:relative;width:36px;height:36px;stroke-width:1.7}
 .hm-app:hover>span{transform:translateY(-4px)}.hm-app:active>span{transform:scale(.95)}
 .hm-title{margin:0 4px 10px;font-size:18px;font-weight:600;letter-spacing:-.01em}
@@ -6371,8 +6377,8 @@ button.hm-alert:hover{background:#fff}
   .tl-homepage .tl-wrap{padding-bottom:40px}
   .hm-duo{grid-template-columns:minmax(0,1fr)}
   .hm-logo img{width:84px;height:84px}.hm-hello h1{margin-top:12px;font-size:24px}
-  .hm-apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 6px;padding:8px 0 4px}
-  .hm-app{width:auto;gap:8px;font-size:12px}.hm-app>span{width:66px;height:66px;border-radius:22px}.hm-app svg{width:27px;height:27px}
+  .hm-apps{gap:16px 6px;padding:8px 0 4px}
+  .hm-app{width:calc((100% - 12px)/3);gap:8px;font-size:12px}.hm-app>span{width:66px;height:66px;border-radius:22px}.hm-app svg{width:27px;height:27px}
   .hm-grid{grid-template-columns:minmax(0,1fr)}
   .hm-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   .wd-act.hm-act{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;min-height:92px;padding:10px}
@@ -8775,6 +8781,7 @@ function App() {
   const inBook = space === 'livre';
   const inSceno = space === 'sceno';
   const inCatalogue = space === 'catalogue';
+  const inPortfolio = space === 'portfolio';
   const thalieTheme = buildTheme(settings);
   // Le mode nuit est commun à tous les espaces : s'il est activé, l'espace Statut Artiste Auteur passe aussi en nuit.
   // Par défaut, l'espace suit l'apparence de Thalie ; une apparence propre reste possible dans Réglages.
@@ -8792,13 +8799,16 @@ function App() {
   };
   const openBook = (to) => { if (to === 'situation') { goBiz('situation'); return; } setLdhTab(typeof to === 'string' ? to : 'couverture'); setSpace('livre'); window.scrollTo(0, 0); };
   const leaveBook = () => { if (isProfilTab(activeTab)) setActiveTab('dashboard'); setSpace('thalie'); window.scrollTo(0, 0); };
-  const pickSpace = (id) => { if (id === 'accueil') { setSpace('accueil'); window.scrollTo(0, 0); return; } if (id === 'sceno' || id === 'catalogue') { prepSceno(); setSpace(id); return; } if (id === 'livre') { if (!inBook) openBook(); return; } leaveBook(); };
+  const pickSpace = (id) => { if (id === 'accueil') { setSpace('accueil'); window.scrollTo(0, 0); return; } if (id === 'sceno' || id === 'catalogue' || id === 'portfolio') { prepSceno(); setSpace(id); return; } if (id === 'livre') { if (!inBook) openBook(); return; } leaveBook(); };
   useEffect(() => { scenoHook = () => { setSheet(null); setSpace('sceno'); window.scrollTo(0, 0); }; return () => { scenoHook = null; }; }, []);
   useEffect(() => { catalogueHook = () => { setSheet(null); setSpace('catalogue'); window.scrollTo(0, 0); }; return () => { catalogueHook = null; }; }, []);
-  useEffect(() => { if (inSceno || inCatalogue) prepSceno(); }, [inSceno, inCatalogue]);
+  useEffect(() => { if (inSceno || inCatalogue || inPortfolio) prepSceno(); }, [inSceno, inCatalogue, inPortfolio]);
   // En quittant le Catalogue, ses données partent aussi vers ton compte.
   const wasCatalogue = React.useRef(inCatalogue);
   useEffect(() => { if (wasCatalogue.current && !inCatalogue && Cloud.state.user) Cloud.sync(); wasCatalogue.current = inCatalogue; }, [inCatalogue]);
+  // Même chose en quittant Portfolio.
+  const wasPortfolio = React.useRef(inPortfolio);
+  useEffect(() => { if (wasPortfolio.current && !inPortfolio && Cloud.state.user) Cloud.sync(); wasPortfolio.current = inPortfolio; }, [inPortfolio]);
   // Action rapide à lancer dans la salle 3D ou le Catalogue, une fois la page chargée.
   const frameAction = React.useRef(null);
   const openFrame = (id, action) => { frameAction.current = action; pickSpace(id); };
@@ -9128,6 +9138,19 @@ function App() {
   frameMsg.current = (d) => {
     if (d.thalie === 'prix') { setRegSub('prix'); setPrixObjet(String(d.objet || '')); goBiz('settings'); }
     if (d.thalie === 'sauvegarde') goBiz('cloud');
+    if (d.thalie === 'espace' && SPACES().some(x => x[0] === d.objet)) pickSpace(d.objet);
+    // Un PDF créé dans Portfolio rejoint « Mes documents », et l'appel choisi s'il y en a un.
+    if (d.thalie === 'document' && d.doc && d.doc.id && d.doc.fileId) {
+      setDocuments(list => (list.some(x => x.id === d.doc.id) ? list : [d.doc, ...list]));
+      if (d.callId) setOpenCallsList(list => list.map(o => (o.id === d.callId ? { ...o, docIds: [...(o.docIds || []).filter(x => x !== d.doc.id), d.doc.id] } : o)));
+    }
+    if (d.thalie === 'document-supprimer') {
+      const doc = documents.find(x => x.id === d.id);
+      if (!doc) return;
+      deleteFile(doc.fileId).catch(() => {});
+      setDocuments(list => list.filter(x => x.id !== doc.id));
+      setOpenCallsList(list => list.map(o => ((o.docIds || []).includes(doc.id) ? { ...o, docIds: o.docIds.filter(x => x !== doc.id) } : o)));
+    }
   };
   useEffect(() => {
     const onMsg = (e) => { if (e.origin === window.location.origin && e.data && e.data.thalie) frameMsg.current(e.data); };
@@ -9198,6 +9221,9 @@ function App() {
       [Plus, 'Ajouter une toile', inCat((doc) => doc.querySelector('[data-q="toile"]'))],
       [EuroIcon, 'Vendre un goodie', inCat((doc) => doc.querySelector('[data-q="vente"]'))],
       [Receipt, 'Noter une dépense', inCat((doc) => Array.from(doc.querySelectorAll('#nav-tools button')).find(b => /Dépenses/.test(b.textContent)))]
+    ],
+    portfolio: [
+      ...[['appel', Landmark, 'Pour un appel à projet'], ['galerie', ImageIcon, 'Pour une galerie'], ['collectionneur', EuroIcon, 'Pour un collectionneur']].map(([k, I, t]) => [I, t, () => openFrame('portfolio', (doc) => doc.defaultView.nouveauPortfolio(k))])
     ]
   };
   const homeStats = !inHome ? [] : (() => {
@@ -9260,6 +9286,11 @@ function App() {
         {header({ nav: null })}
         <div className="sp-scene">
           <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="catalogue.html?dans=thalie" title="Catalogue" onLoad={onFrameLoad} />
+        </div>
+      </>) : inPortfolio ? (<>
+        {header({ nav: null })}
+        <div className="sp-scene">
+          <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="portfolio.html?dans=thalie" title="Portfolio" onLoad={onFrameLoad} />
         </div>
       </>) : inBook ? (
         <LivreHeures tab={ldhTab} go={ldhGo} header={header} bs={bookSettings} setBs={setBookSettings} thalieSettings={settings} bgImage={ldhBg} setBgImage={setLdhBg} notify={notify} onWin={addWin} startAdd={startPapier} onStartAdd={() => setStartPapier(false)} />

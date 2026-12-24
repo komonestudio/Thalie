@@ -2,6 +2,19 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
+<script id="garde-thalie">
+/* Garde : cette page ne s'affiche qu'à l'intérieur de Thalie, compte connecté.
+   Ouverte par son adresse directe, elle renvoie vers Thalie, qui demande le mot de passe puis rouvre cet espace.
+   La garde empêche l'affichage ; elle ne chiffre pas les données rangées dans le navigateur. */
+(function(){
+ var seule=window.parent===window,uid='';
+ try{if(!seule)uid=window.parent.THALIE_UID||''}catch(e){}
+ if(uid){window.THALIE_UID=uid;return}
+ if(seule){try{sessionStorage.setItem('thalie.space','catalogue')}catch(e){}location.replace('index.html')}
+ /* plaintext : le reste de la page devient du texte caché, aucun de ses scripts ne démarre */
+ document.write('<p style="font:16px system-ui,sans-serif;text-align:center;margin:30vh 20px 0"><a href="index.html" target="_top">Ouvrir Thalie pour se connecter</a></p><plaintext style="display:none">');
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Catalogue</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -436,7 +449,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
     .subnav{ flex-wrap:wrap; }
     .subnav .spacer{ display:none; }
   }
-  .field-row3{ display:grid; grid-template-columns:130px 1fr 1fr 1fr; gap:12px; }
+  .field-row3{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
   @media (max-width:760px){ .field-row3{ grid-template-columns:1fr 1fr; } .field-row3 .field:first-child{ grid-column:1/-1; } }
   .g-sort{ display:inline-flex; align-items:center; gap:8px; font:600 12.5px var(--font-ui); color:var(--ink-dim); }
   .g-sort select{ background:var(--surface); border:1px solid var(--hairline-strong); color:var(--ink); border-radius:999px; padding:7px 12px; font:600 12.5px var(--font-ui); }
@@ -684,8 +697,11 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
     }
   }
 
+  /* Le prix conseillé est noté dans chaque fiche : Portfolio l'affiche sans refaire le calcul. */
+  function noterPrix(){ try{ (state.oeuvres || []).forEach(function(o){ if(o && !o.vente){ var p = computeOeuvre(o).prix; o.prixConseille = isFinite(p) ? Math.round(p * 100) / 100 : 0; } }); }catch(e){} }
   function saveState(){
     try{
+      noterPrix();
       var json = JSON.stringify(state);
       if(localStorage.getItem(STORAGE_KEY) === json) return;
       localStorage.setItem(STORAGE_KEY, json);
@@ -1941,7 +1957,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
   function openCert(o){
     certInit();
     if(!o.certificat){
-      o.certificat = { numero: certNumero(), date: (o.vente && o.vente.date) || todayISO(), acheteur: (o.vente && o.vente.note) || '', technique: '', dimensions: certDims(o), exemplaire: '' };
+      o.certificat = { numero: certNumero(), date: (o.vente && o.vente.date) || todayISO(), acheteur: (o.vente && o.vente.note) || '', technique: o.technique || '', dimensions: certDims(o), exemplaire: '' };
       saveState();
     }
     var ce = o.certificat, print = o.type === 'print';
@@ -2118,6 +2134,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
       '<div class="o-meta"><div class="oimg" data-oimg="' + o.id + '">' + (o.image ? '<img alt="">' : '<span class="hint">Aucune image</span>') + '</div><div class="o-meta-r">' +
       '<div class="field"><label>Description</label><textarea data-f="description" rows="3">' + esc(o.description) + '</textarea></div>' +
       '<div class="field-row3"><div class="field"><label>Année de réalisation</label><input type="number" inputmode="numeric" min="1900" max="2100" step="1" placeholder="' + new Date().getFullYear() + '" data-f="realise" value="' + esc((o.realise || '').slice(0,4)) + '"></div>' +
+      '<div class="field"><label>Technique</label><input type="text" list="dl-techniques" data-f="technique" placeholder="ex. huile sur toile" value="' + esc(o.technique || (o.certificat && o.certificat.technique) || '') + '"></div>' +
       '<div class="field"><label>Série</label><input type="text" list="dl-series" data-f="serie" placeholder="ex. Marées" value="' + esc(o.serie || '') + '"></div>' +
       '<div class="field"><label>Commande</label><input type="text" list="dl-commandes" data-f="commande" placeholder="Client ou projet, sinon vide" value="' + esc(o.commande || '') + '"></div>' +
       '<div class="field"><label>En exposition</label><input type="text" list="dl-expos" data-f="expo" placeholder="Lieu ou salon, sinon vide" value="' + esc(o.expo || '') + '"></div></div>' + listsHTML() +
@@ -2213,7 +2230,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
     } else if(t.dataset.f === 'format'){ renderOeuvres(); }
     else if(t.hasAttribute('data-imgfile') && t.files[0]){
       var cd = t.closest('.card[data-id]'), oi = state.oeuvres.filter(function(x){ return x.id === cd.dataset.id; })[0];
-      if(oi) compress(t.files[0]).then(function(b){
+      if(oi) compress(t.files[0], 2400).then(function(b){
         return dbDo('readwrite', function(s){ return s.put(b, 'img:' + oi.id); });
       }).then(function(){ oi.image = true; saveState(); renderOeuvres(); }).catch(function(){ alert('Image impossible à enregistrer.'); });
     }
@@ -2293,7 +2310,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
         if(!f){ b.disabled = true; s.textContent += ' (absente de ce navigateur)'; return; }
         var u = URL.createObjectURL(f); urls.push(u); im.src = u;
         b.onclick = function(){
-          compress(f).then(function(c){ return dbDo('readwrite', function(st){ return st.put(c, 'img:' + o.id); }); }).then(function(){
+          compress(f, 2400).then(function(c){ return dbDo('readwrite', function(st){ return st.put(c, 'img:' + o.id); }); }).then(function(){
             o.image = true; o.thMedia = m.fileId; if(!o.nom && m.title) o.nom = m.title; saveState(); close(); renderOeuvres();
           }).catch(function(){ alert('Cette photo n\'a pas pu être reprise.'); });
         };
@@ -2334,11 +2351,12 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
       });
     });
   }
-  function compress(file){
+  /* photos d'œuvres gardées jusqu'à 2400 px, pour des pages nettes dans Portfolio */
+  function compress(file, max){
     return new Promise(function(res, rej){
       var img = new Image(), u = URL.createObjectURL(file);
       img.onload = function(){
-        var s = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        var s = Math.min(1, (max || 1600) / Math.max(img.width, img.height)), c = document.createElement('canvas');
         c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
         var cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height); cx.drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(u);
@@ -2760,7 +2778,8 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
   function listsHTML(){
     return '<datalist id="dl-series">' + distinct('serie').map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' +
       '<datalist id="dl-commandes">' + distinct('commande').map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' +
-      '<datalist id="dl-expos">' + distinct('expo').map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>';
+      '<datalist id="dl-expos">' + distinct('expo').map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' +
+      '<datalist id="dl-techniques">' + distinct('technique').map(function(v){ return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>';
   }
   var oeuvreGroup = 'aucun';
   function groupKey(o){
@@ -2902,6 +2921,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
     }catch(e){}
   }
   switchTab();
+  if((state.oeuvres || []).length) saveState();
 })();
 </script>
 </body>

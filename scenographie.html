@@ -2,6 +2,19 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<script id="garde-thalie">
+/* Garde : cette page ne s'affiche qu'à l'intérieur de Thalie, compte connecté.
+   Ouverte par son adresse directe, elle renvoie vers Thalie, qui demande le mot de passe puis rouvre cet espace.
+   La garde empêche l'affichage ; elle ne chiffre pas les données rangées dans le navigateur. */
+(function(){
+ var seule=window.parent===window,uid='';
+ try{if(!seule)uid=window.parent.THALIE_UID||''}catch(e){}
+ if(uid){window.THALIE_UID=uid;return}
+ if(seule){try{sessionStorage.setItem('thalie.space','sceno')}catch(e){}location.replace('index.html')}
+ /* plaintext : le reste de la page devient du texte caché, aucun de ses scripts ne démarre */
+ document.write('<p style="font:16px system-ui,sans-serif;text-align:center;margin:30vh 20px 0"><a href="index.html" target="_top">Ouvrir Thalie pour se connecter</a></p><plaintext style="display:none">');
+})();
+</script>
 <title>Atelier de scénographie</title>
 <meta name="claude:search" content="Salle de scénographie en 3D : on règle les dimensions de la pièce et ses fenêtres, on accroche ses œuvres (images importées) aux murs avec cadre, caisse américaine ou châssis nu, on place des volumes, on fait varier la lumière au fil de la journée, puis on cadre et on photographie la vue sous l’angle choisi pour un portfolio d’artiste. Proche d’un white cube virtuel ou d’un simulateur d’accrochage.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -286,7 +299,7 @@ label.ck small{display:block;flex-basis:100%;margin:-6px 0 0 48px;color:var(--mu
  <div class="top2"><span class="logo"><svg class="ic"><use href="#i-gallery"/></svg></span><div><h3>Mes œuvres dans Thalie</h3><span class="n" id="thPickN" style="font-size:12px"></span></div><button class="ib" id="thPickX" aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button></div>
  <div class="grid" id="thGrid"></div>
 </div></div>
-<div id="ov"><img id="ovi" alt="Photo de la scénographie"><p id="ovok" hidden><svg class="ic"><use href="#i-check"/></svg><span>Enregistrée dans ton Atelier Thalie</span></p><div class="row"><button class="b" id="ovsh" hidden><svg class="ic"><use href="#i-download"/></svg>Enregistrer sur le téléphone</button><a class="b" id="ovd" href="#" download="scenographie.jpg"><svg class="ic"><use href="#i-download"/></svg>Télécharger</a><button class="g" id="thSend1" hidden><svg class="ic"><use href="#i-send"/></svg>Envoyer dans Thalie</button><button class="g" id="ovx">Fermer</button></div></div>
+<div id="ov"><img id="ovi" alt="Photo de la scénographie"><p id="ovok" hidden><svg class="ic"><use href="#i-check"/></svg><span>Enregistrée dans ton Atelier Thalie</span></p><div class="row" style="flex-wrap:wrap;justify-content:center"><button class="b" id="ovsh" hidden><svg class="ic"><use href="#i-download"/></svg>Enregistrer sur le téléphone</button><a class="b" id="ovd" href="#" download="scenographie.jpg"><svg class="ic"><use href="#i-download"/></svg>Télécharger</a><button class="g" id="thSend1" hidden><svg class="ic"><use href="#i-send"/></svg>Envoyer dans Thalie</button><button class="b" id="ovpf" style="flex:1 0 auto;white-space:nowrap" hidden>Mettre dans mon portfolio</button><button class="g" id="ovx">Fermer</button></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -801,12 +814,39 @@ async function thCatOpen(){const c=thGet('catalogue'),L=((c&&c.oeuvres)||[]).fil
 async function thSend(list,quiet){const box='sceno.outbox.'+(TH.pre||'principal');let out=[];try{out=JSON.parse(localStorage.getItem(box)||'[]')}catch(e){}
  const d=new Date(),iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;let n=0;
  for(const [i,e] of list.entries()){if(e.sent)continue;try{const blob=await (await fetch(e.url)).blob(),id='m_'+Date.now()+'_sc'+i;
-  await thFile(id,new File([blob],e.name,{type:'image/jpeg'}));out.push({fileId:id,title:'Vue de salle'+(e.label?' – '+e.label:''),mime:'image/jpeg',addedAt:iso});e.sent=true;n++}catch(err){console.error(err)}}
+  await thFile(id,new File([blob],e.name,{type:'image/jpeg'}));out.push({fileId:id,title:'Vue de salle'+(e.label?' – '+e.label:''),mime:'image/jpeg',addedAt:iso});e.sent=true;e.fileId=id;n++}catch(err){console.error(err)}}
  try{localStorage.setItem(box,JSON.stringify(out))}catch(e){note('Le navigateur n’a plus de place pour enregistrer les photos.');list.forEach(x=>x.sent=false);return 0}
  if(quiet)return n;note(n?(n==1?'Photo envoyée : elle sera dans ton atelier Thalie à ton retour.':`${n} photos envoyées : elles seront dans ton atelier Thalie à ton retour.`):'Ces photos sont déjà dans Thalie.');return n}
 /* Chaque photo prise dans Thalie part toute seule dans l'Atelier, une à la fois. */
 let thQ=Promise.resolve();
-function thAuto(e){thQ=thQ.then(()=>thSend([e],true)).then(n=>{if(n){if($('ovi').src==e.url)$('ovok').hidden=false;note('Photo enregistrée dans ton Atelier Thalie.')}}).catch(()=>{})}
+function thAuto(e){thQ=thQ.then(()=>thSend([e],true)).then(n=>{if(n){if($('ovi').src==e.url){$('ovok').hidden=false;pfBouton(e)}note('Photo enregistrée dans ton Atelier Thalie.')}}).catch(()=>{})}
+/* ---- Portfolio : il demande une salle avec certaines œuvres du Catalogue ; la photo choisie repart dans ce portfolio ---- */
+const pfDe=()=>{try{return JSON.parse(sessionStorage.getItem(TH.pre+'sceno.portfolio')||'null')}catch(e){return null}};
+function pfBouton(e){const p=TH.on&&pfDe();$('ovpf').hidden=!(p&&e.fileId);$('ovpf').onclick=()=>{
+ try{localStorage.setItem(TH.pre+'portfolio.vue',JSON.stringify({pf:p.pf,fileId:e.fileId,at:Date.now()}));sessionStorage.removeItem(TH.pre+'sceno.portfolio')}catch(x){return note('Le navigateur n’a plus de place.')}
+ saveNow().then(()=>{if(parent!==window)parent.postMessage({thalie:'espace',objet:'portfolio'},location.origin);else location.href='portfolio.html'})}}
+async function pfPreparer(connue){const cle=TH.pre+'sceno.demande';let q=null;try{q=JSON.parse(localStorage.getItem(cle)||'null');localStorage.removeItem(cle)}catch(e){}
+ if(!TH.on||!q||!Array.isArray(q.oeuvres)||Date.now()-q.at>6e5)return;
+ note('Thalie accroche tes œuvres…');const L=[];for(const o of q.oeuvres){try{const b=await thCatImg(o.id);if(!b)continue;const u=typeof b=='string'?b:URL.createObjectURL(b),im=await loadImg(u);if(!im)continue;
+  const k=Math.min(1,2400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(u!==b)URL.revokeObjectURL(u);
+  const src=c.toDataURL('image/jpeg',.9),i2=await loadImg(src);if(i2)L.push({o,src,im:i2,asp:i2.width/i2.height})}catch(e){console.error(e)}}
+ if(!L.length)return note('Les photos de ces œuvres ne sont pas sur cet appareil.');
+ /* la scène en cours est gardée sous un nom, sauf si elle est déjà enregistrée à l'identique */
+ let garde='';if(connue&&items.length){const net=x=>JSON.stringify({...x,cam:0,views:0}),moi=state();let deja=false;
+  for(const k of await dbKeys())if(String(k).startsWith('scene:')&&net(await dbGet(k))===net(moi))deja=true;
+  if(!deja){const d=new Date();garde=`Salle du ${d.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})} à ${hm()}`;const ks=await dbKeys();let n=garde,i=2;while(ks.includes('scene:'+n))n=garde+' ('+i+++')';garde=n;
+   try{await dbPut('scene:'+garde,moi)}catch(e){return note('Il n’y a plus assez de place pour garder ta salle actuelle : rien n’a été changé.')}}}
+ loading=true;try{[...items].forEach(removeIt);views=[];viewsUI();
+  /* un seul mur, œuvres à leur taille réelle, écart de 60 cm, un peu moins si le mur est trop long */
+  const W=L.map(x=>x.o.l/100),som=W.reduce((a,b)=>a+b,0),n=L.length,max=14;let e=n>1?Math.min(.6,(max-1.2-som)/(n-1)):0;if(e<.1)e=.1;const t=som+e*(n-1),haut=Math.max(...L.map(x=>x.o.l/100/x.asp));
+  R.w=Math.min(max,Math.max(5,Math.ceil((t+1.6)*10)/10));R.h=Math.min(6,Math.max(3.2,Math.ceil((haut+1)*10)/10));
+  $('fmt').value='3:2';const T=Math.tan(+$('fv').value*PI/360)*Math.min(1.5,stage.clientWidth/stage.clientHeight),dist=Math.min(13.4,Math.max(2.6,(t+1)/2/T,(haut+1)/2/(T/1.5)));
+  R.d=Math.min(14,Math.max(5,Math.ceil((dist+.5)*10)/10));[['rw','w'],['rd','d'],['rh','h']].forEach(([id,k])=>{$(id).value=R[k];out($(id))});
+  let x=-t/2;const v=Math.min(R.h-haut/2-.15,Math.max(1.5,haut/2+.3));
+  L.forEach((y,i)=>{const it=addArt(mkTex(y.im),y.asp,y.o.l,y.src);Object.assign(it,{wall:0,u:x+W[i]/2,v,ft:'nu',d:2.5,thTitle:y.o.titre||''});x+=W[i]+e;build(it);place(it)});
+  Object.assign(O,{yaw:0,pitch:0,dist});O.t.set(0,Math.min(1.6,R.h/2),-R.d/2+.15);room();light();tracks();resize();select(null)}finally{loading=false}
+ try{sessionStorage.setItem(TH.pre+'sceno.portfolio',JSON.stringify({pf:q.pf}))}catch(e){}$('scName').value='';saveNow().then(()=>refreshList());
+ note(`${L.length>1?`Tes ${L.length} œuvres sont accrochées`:'Ton œuvre est accrochée'} à taille réelle. Déplace-les si tu veux, puis prends la photo.${garde?` Ta salle d’avant est gardée sous le nom « ${garde} ».`:''}`)}
 /* Les photos déjà prises restent visibles dans la galerie, même après être partie. */
 async function thGalLoad(){const L=(thGet('media')||[]).filter(m=>m&&m.fileId&&(m.tags||[]).includes('scénographie')).slice(0,24);
  for(const m of L.reverse()){try{const f=await thFile(m.fileId);if(!f)continue;const url=URL.createObjectURL(f);const e={url,name:(m.title||'scenographie').normalize('NFD').replace(/[^\w-]+/g,'-')+'.jpg',sent:true,old:true};
@@ -1045,7 +1085,7 @@ function shootRaw(silent,label,q){
  const e={url,label,name:`scenographie_${stamp()}_${++shotN}${label?'_'+label.normalize('NFD').replace(/[^\w-]+/g,'-'):''}.jpg`};
  gal.unshift(e);const im=document.createElement('img');im.src=url;im.alt='Photo '+shotN;im.onclick=()=>showOv(e);$('gal').prepend(im);$('galBar').hidden=false;if(TH.on)thAuto(e);if(!silent)showOv(e);return e;
 }
-function showOv(e){$('ovi').src=e.url;$('ovd').href=e.url;$('ovd').download=e.name;$('ovok').hidden=!(TH.on&&e.sent);$('ov').style.display='flex';$('ovsh').hidden=true;
+function showOv(e){$('ovi').src=e.url;$('ovd').href=e.url;$('ovd').download=e.name;$('ovok').hidden=!(TH.on&&e.sent);pfBouton(e);$('ov').style.display='flex';$('ovsh').hidden=true;
  if(navigator.canShare&&matchMedia('(pointer:coarse)').matches){fetch(e.url).then(r=>r.blob()).then(b=>{const f=new File([b],e.name,{type:'image/jpeg'});if(navigator.canShare({files:[f]})){$('ovsh').hidden=false;$('ovd').style.display='none';$('ovsh').onclick=()=>navigator.share({files:[f]}).catch(()=>{})}else $('ovd').style.display=''}).catch(()=>{})}}
 $('ovx').onclick=()=>{$('ov').style.display='none';$('ovd').style.display=''};
 $('shutter').onclick=()=>{const f=$('flash');f.style.transition='none';f.style.opacity=.85;requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='';f.style.opacity=0}));shoot()};$('shoot2').onclick=()=>shoot();
@@ -1188,7 +1228,7 @@ const DEF=state();
  if(s&&s.v){await applyState(s);status('Scène reprise là où tu l’avais laissée.')}
  else{loading=true;const dm=(a,b,asp,k,w,u)=>{const t=ph(a,b,asp,k);addArt(t,asp,w,t.image.toDataURL('image/jpeg',.9)).u=u};
   dm('#c9d3ff','#2338c9',.75,0,80,-1.3);dm('#e3b9a0','#3a2f2a',1.4,1,110,.2);items.forEach(i=>{build(i);place(i)});select(null);loading=false;saveSoon()}
- refreshList();gc();
+ refreshList();await gc();await pfPreparer(!!(s&&s.v));
 })();
 function loop(){requestAnimationFrame(loop);
  upd();frame();if(dimG.visible)labs()}

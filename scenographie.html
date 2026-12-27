@@ -823,7 +823,7 @@ function thAuto(e){thQ=thQ.then(()=>thSend([e],true)).then(n=>{if(n){if($('ovi')
 /* ---- Portfolio : il demande une salle avec certaines œuvres du Catalogue ; la photo choisie repart dans ce portfolio ---- */
 const pfDe=()=>{try{return JSON.parse(sessionStorage.getItem(TH.pre+'sceno.portfolio')||'null')}catch(e){return null}};
 function pfBouton(e){const p=TH.on&&pfDe();$('ovpf').hidden=!(p&&e.fileId);$('ovpf').onclick=()=>{
- try{localStorage.setItem(TH.pre+'portfolio.vue',JSON.stringify({pf:p.pf,fileId:e.fileId,at:Date.now()}));sessionStorage.removeItem(TH.pre+'sceno.portfolio')}catch(x){return note('Le navigateur n’a plus de place.')}
+ try{localStorage.setItem(TH.pre+'portfolio.vue',JSON.stringify({pf:p.pf,fileId:e.fileId,at:Date.now()}))}catch(x){return note('Le navigateur n’a plus de place.')}
  saveNow().then(()=>{if(parent!==window)parent.postMessage({thalie:'espace',objet:'portfolio'},location.origin);else location.href='portfolio.html'})}}
 async function pfPreparer(connue){const cle=TH.pre+'sceno.demande';let q=null;try{q=JSON.parse(localStorage.getItem(cle)||'null');localStorage.removeItem(cle)}catch(e){}
  if(!TH.on||!q||!Array.isArray(q.oeuvres)||Date.now()-q.at>6e5)return;

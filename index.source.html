@@ -5532,7 +5532,7 @@ const Cloud = (() => {
     read('documents').forEach(d => { if (d && d.fileId) keys.add(d.fileId); });
     read('opencalls').forEach(o => { if (o && o.callPdf && o.callPdf.fileId) keys.add(o.callPdf.fileId); });
     // photos des pages ajoutées dans Portfolio
-    (read('portfolios').list || []).forEach(p => ((p && p.plus) || []).forEach(x => { if (x && x.photo) keys.add(x.photo); }));
+    (read('portfolios').list || []).forEach(p => ((p && p.plus) || []).forEach(x => { if (x) [x.photo, ...(x.autres || [])].forEach(k => { if (k) keys.add(k); }); }));
     return keys;
   };
   // Photos : réduites puis gardées dans Firestore (gratuit, sans Storage). Vidéos et PDF restent sur l'appareil / dans le .zip.

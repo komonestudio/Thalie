@@ -317,7 +317,7 @@ function rendre(M,L,k,o,env){const t=MOTS[L],en=L==='en',ici=chemin(L,k,o),haut=
  titrePage=nomPage?`${nomPage} | ${M.nom}`:`${M.nom}${en?', artist':', artiste'}`,B=M.base,abs=p=>B+'/'+p,
  ld=k==='oeuvre'?{'@context':'https://schema.org','@type':'VisualArtwork',name:titre(o),creator:{'@type':'Person',name:M.nom},dateCreated:o.annee||undefined,artMedium:tech(o)||undefined,height:o.h?o.h+' cm':undefined,width:o.l?o.l+' cm':undefined,image:abs('images/'+o.slug+'.jpg'),url:abs(ici)}:k==='accueil'?{'@context':'https://schema.org','@type':'Person',name:M.nom,url:abs(ici),sameAs:M.insta?['https://www.instagram.com/'+M.insta+'/']:undefined}:null;
  return`<!DOCTYPE html>
-<html lang="${L}"><head><meta charset="utf-8"><title>${ech(titrePage)}</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="${L}"><head><meta charset="utf-8"><title>${ech(titrePage)}</title><meta name="viewport" content="width=device-width,initial-scale=1">${k==='mentions'?'<meta name="robots" content="noindex,noarchive">':''}
 <meta name="description" content="${ech(String(desc||'').slice(0,160))}">${M.google&&k!=='404'?'':'\n<meta name="robots" content="noindex">'}
 <meta name="tdm-reservation" content="1"><meta name="theme-color" content="${M.fond}">${k==='404'?'':`
 <link rel="canonical" href="${ech(abs(fil?chemin(L,'oeuvres'):ici))}">${M.anglais&&!fil?`<link rel="alternate" hreflang="fr" href="${ech(abs(chemin('fr',k,o)))}"><link rel="alternate" hreflang="en" href="${ech(abs(chemin('en',k,o)))}"><link rel="alternate" hreflang="x-default" href="${ech(abs(chemin('fr',k,o)))}">`:''}`}
@@ -391,7 +391,7 @@ function modele(){const L=enligne(),T=s=>String(s||'').trim(),series=[...new Set
   oeuvres:L.map(o=>{const f=S.photos[o.id],m=mesures(o),t=technique(o);return{slug:slugDe(o),titre:T(o.nom),titreEn:T(S.en.titres[o.id]),annee:annee(o),technique:t,techEn:T(S.techEn[t])||techEn(t),h:m.h,l:m.l,dim:m.dim,serie:serieDe(o),vendu:!!o.vente,prix:S.prix&&!o.vente?Math.round(num(o.prixConseille)):0,w:f.w,hp:f.h,pw:f.p,det:f.d||null}})}}
 const empreinte=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)+s.length};
 const signature=()=>empreinte(VERSION+JSON.stringify(modele())+enligne().map(o=>S.photos[o.id].t).join()+Object.values(S.pages).map(x=>x.t).join());
-const VERSION='3';
+const VERSION='4';
 
 /* ---- ce qui manque ---- */
 function manques(){const L=enligne(),R=[];if(!String(S.nom).trim())R.push('Le nom de l’artiste.');if(!L.length)R.push('Au moins une œuvre à montrer.');if(!String(S.mail).trim())R.push('L’e-mail affiché, pour que l’on puisse écrire à l’artiste.');

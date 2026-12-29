@@ -116,6 +116,7 @@ const Camera = makeIcon('Camera');
 const Cuboid = makeIcon('Box', 'Cuboid', 'Package');
 const PriceTag = makeIcon('Tag', 'Tags', 'Ticket');
 const PortfolioIcon = makeIcon('BookImage', 'GalleryVerticalEnd', 'Images', 'Image');
+const SiteIcon = makeIcon('Globe', 'Earth');
 const MenuIcon = makeIcon('Menu', 'AlignJustify');
 const Mic = makeIcon('Mic');
 const LayoutIcon = makeIcon('PanelsTopLeft', 'LayoutTemplate', 'Layout');
@@ -1445,7 +1446,8 @@ const SPACES = () => [
   ['livre', 'Statut Artiste Auteur', BookOpen, 'Dates, démarches et pages pratiques', 'var(--p-lav)'],
   ['sceno', 'Scénographie 3D', Cuboid, 'Tes œuvres mises en scène dans une salle', 'var(--p-mint)'],
   ['catalogue', 'Catalogue', PriceTag, 'Œuvres, stock, prix, ventes et dépenses', 'var(--p-butter)'],
-  ['portfolio', 'Portfolio', PortfolioIcon, 'Tes portfolios en PDF, à partir du Catalogue', 'var(--p-blue)']
+  ['portfolio', 'Portfolio', PortfolioIcon, 'Tes portfolios en PDF, à partir du Catalogue', 'var(--p-blue)'],
+  ['siteweb', 'Site web', SiteIcon, 'Le site public : œuvres, textes et visites', 'var(--p-lav)']
 ];
 const spaceOf = (id) => SPACES().find(x => x[0] === id) || SPACES()[0];
 const spaceLabel = (id) => (id === 'accueil' ? 'Menu' : id === 'profil' ? 'Profil et réglages' : spaceOf(id)[1]);
@@ -1597,7 +1599,7 @@ function MoreSheet({ open, onClose, go, backup }) {
 // Tout ce qui te concerne et tout ce qui se règle, pour tous les espaces de Thalie.
 const PROFILE_TABS = [['profile', 'Profil', User], ['situation', 'Ma situation', BookOpen], ['settings', 'Réglages', Sliders], ['cloud', 'Sauvegarde', ShieldCheck]];
 const isProfilTab = (t) => PROFILE_TABS.some(x => x[0] === t);
-const RETOUR_VERS = { accueil: 'Accueil', thalie: 'Side Business', livre: 'Statut Artiste Auteur', sceno: 'Scénographie 3D', catalogue: 'Catalogue', portfolio: 'Portfolio' };
+const RETOUR_VERS = { accueil: 'Accueil', thalie: 'Side Business', livre: 'Statut Artiste Auteur', sceno: 'Scénographie 3D', catalogue: 'Catalogue', portfolio: 'Portfolio', siteweb: 'Site web' };
 function ProfileTabs({ tab, go, backupDue, from, onBack }) {
   return (
     <div className="pf-bar">
@@ -2811,6 +2813,43 @@ const callFromDraft = (d, prev) => ({
   }
 });
 
+// --- Dates des appels dans l'agenda ---
+// Une date clé peut être écrite « 2027-02-01 », « 01/02/2027 », « 1er février 2027 » ou « du 3 au 10 mai 2027 ».
+// Sans jour précis et sans année (« mars 2027 », « mi-avril »), elle ne peut pas être placée dans le calendrier.
+const FR_MONTHS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+const daysInText = (text) => {
+  const t = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const M = `(${FR_MONTHS.join('|')})`, D = '(\\d{1,2})(?:er)?', out = [];
+  const add = (at, y, m, d) => {
+    const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const x = new Date(iso + 'T12:00:00');
+    if (!isNaN(x) && toIso(x) === iso && !out.some(e => e.iso === iso)) out.push({ at, iso });
+  };
+  const each = (re, fn) => { for (const m of t.matchAll(new RegExp(re, 'g'))) fn(m); };
+  const mo = (n) => FR_MONTHS.indexOf(n) + 1;
+  each('\\b(\\d{4})-(\\d{2})-(\\d{2})\\b', m => add(m.index, m[1], m[2], m[3]));
+  each('\\b(\\d{1,2})[/.](\\d{1,2})[/.](\\d{4})\\b', m => add(m.index, m[3], m[2], m[1]));
+  each(`\\b${D}\\s+${M}\\s+(\\d{4})\\b`, m => add(m.index, m[3], mo(m[2]), m[1]));
+  // Début d'une période dont le mois ou l'année n'est écrit qu'à la fin.
+  each(`\\b${D}(?:\\s+${M})?\\s*(?:au|et|-|–|—)\\s*(?:le\\s+)?${D}\\s+${M}\\s+(\\d{4})\\b`, m => {
+    const a = m[2] ? mo(m[2]) : mo(m[4]), b = mo(m[4]);
+    add(m.index, a > b ? m[5] - 1 : m[5], a, m[1]);
+  });
+  return out.sort((a, b) => a.at - b.at).map(e => e.iso);
+};
+// Date limite et dates clés de chaque appel enregistré, sauf les candidatures refusées.
+const callEvents = (list) => list.filter(o => callStatus(o) !== 'Refusée').flatMap(o => {
+  const ev = [];
+  if (isIsoDate(o.deadline)) ev.push({ id: o.id + '_fin', key: o.deadline, title: 'Date limite', limit: true, done: !isCallOpen(o) });
+  ((o.info && o.info.keyDates) || []).forEach((d, i) => {
+    const days = daysInText(d.date || d.label);
+    // Souvent recopiée dans les dates clés : la date limite n'est affichée qu'une fois.
+    if (days.length === 1 && days[0] === o.deadline && /limite|cl[oô]ture|d[ée]p[oô]t|deadline|candidature/i.test(d.label)) return;
+    days.forEach((key, j) => ev.push({ id: `${o.id}_${i}_${j}`, key, title: days.length === 2 ? `${d.label} (${j ? 'fin' : 'début'})` : d.label }));
+  });
+  return ev.map(e => ({ ...e, callId: o.id, call: o.title }));
+}).sort((a, b) => a.key.localeCompare(b.key));
+
 const buildCallPrompt = (o) => genreTxt(`Tu aides une artiste plasticienne à préparer une candidature. Le PDF de l’appel à projets est joint à cette conversation. Lis-le en entier et extrais ce qu’elle doit savoir avant de constituer son dossier.
 
 Appel : ${o.title || '(titre à trouver dans le PDF)'}${o.deadline ? `\nDate limite déjà notée sur sa fiche : ${o.deadline}` : ''}
@@ -2882,7 +2921,7 @@ const buildDossierText = (o, mediaList, documents, name) => {
   ].filter(l => l !== null).join('\n');
 };
 
-function OpenCallsView({ onWin = () => {}, openCallsList, setOpenCallsList, mediaList = [], documents = [], setDocuments, notify }) {
+function OpenCallsView({ openId = '', onOpened = () => {}, onWin = () => {}, openCallsList, setOpenCallsList, mediaList = [], documents = [], setDocuments, notify }) {
   const { profile } = React.useContext(UiContext);
   const [editId, setEditId] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -2898,7 +2937,8 @@ function OpenCallsView({ onWin = () => {}, openCallsList, setOpenCallsList, medi
   const [formBridge, setFormBridge] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [section, setSection] = useState('calls');
-  const [viewId, setViewId] = useState(null);
+  const [viewId, setViewId] = useState(openId || null);
+  useEffect(() => { onOpened(); }, []);
   const [pickerId, setPickerId] = useState(null);
   const [attachDocId, setAttachDocId] = useState(null);
 
@@ -3728,7 +3768,7 @@ async function readZip(file) {
   return { get, meta: (name) => map[name] };
 }
 
-const BACKUP_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue', 'portfolios'];
+const BACKUP_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue', 'portfolios', 'site'];
 
 const listFiles = async () => {
   const db = await openFilesDb();
@@ -5316,7 +5356,7 @@ function PostCard({ post, mediaList = [], onPatch, onStatus, onDelete, notify })
   );
 }
 
-function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualDone, statut = [], onOpenStatut }) {
+function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualDone, statut = [], onOpenStatut, calls = [], onOpenCall }) {
   const now = new Date();
   const [viewMode, setViewMode] = useState('list');
   const [platformFilter, setPlatformFilter] = useState('all');
@@ -5365,11 +5405,12 @@ function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualD
       const key = `${cursor.y}-${String(cursor.m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       const dayPosts = posts.filter(p => p.date === key).sort(byTime);
       const dayStatut = statut.filter(e => e.key === key);
+      const dayCalls = calls.filter(e => e.key === key);
       cells.push(
         <button
           key={key}
           onClick={() => setSelectedDay(key === selectedDay ? null : key)}
-          aria-label={`${d} ${MONTHS[cursor.m]} : ${dayPosts.length} post${dayPosts.length > 1 ? 's' : ''}`}
+          aria-label={`${d} ${MONTHS[cursor.m]} : ${dayPosts.length} post${dayPosts.length > 1 ? 's' : ''}${dayCalls.map(e => `, ${e.title} : ${e.call}`).join('')}`}
           className={`ag-cell ${key === selectedDay ? 'is-sel' : ''} ${key === todayIso ? 'is-today' : ''}`}
         >
           <span>{d}</span>
@@ -5377,6 +5418,8 @@ function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualD
             <span key={p.id} className={`ag-ev ${p.platform}`} style={p.status === 'published' ? { opacity: 0.5, textDecoration: 'line-through' } : undefined}>{vm ? <img src={vm.url} alt="" className="ag-evimg" /> : <PI className="w-3 h-3 flex-shrink-0" />}<span>{p.time}</span></span>
           ); })}
           {dayPosts.length > 3 && <span className="text-xs opacity-60">+{dayPosts.length - 3}</span>}
+          {dayCalls.slice(0, 3).map(e => <span key={e.id} className="ag-ev ag-call" title={`${e.title} : ${e.call}`} style={e.done ? { opacity: 0.5, textDecoration: 'line-through' } : undefined}><Landmark className="w-3 h-3 flex-shrink-0" /><span>{e.title}</span></span>)}
+          {dayCalls.length > 3 && <span className="text-xs opacity-60">+{dayCalls.length - 3}</span>}
           {dayStatut.map(e => <span key={e.id} className="ag-ev ag-statut" title={`Statut Artiste Auteur : ${e.title}`}><BookOpen className="w-3 h-3 flex-shrink-0" /><span>{e.title}</span></span>)}
         </button>
       );
@@ -5392,7 +5435,7 @@ function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualD
       <div className="ag-week">
         {weekDays.map(d => {
           const k = toIso(d);
-          const has = posts.some(p => p.date === k) || statut.some(e => e.key === k);
+          const has = posts.some(p => p.date === k) || statut.some(e => e.key === k) || calls.some(e => e.key === k);
           return (
             <button key={k} className={`${k === todayIso ? 't' : ''} ${selectedDay === k ? 'sel' : ''}`} onClick={() => setSelectedDay(selectedDay === k ? null : k)} aria-label={`${d.getDate()} ${MONTHS[d.getMonth()]}`}>
               {['L', 'M', 'M', 'J', 'V', 'S', 'D'][(d.getDay() + 6) % 7]}<b>{d.getDate()}</b>{has ? <i /> : <i style={{ opacity: 0 }} />}
@@ -5424,6 +5467,21 @@ function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualD
             </div>
           )}
           {(() => {
+            const list = selectedDay ? calls.filter(e => e.key === selectedDay) : calls.filter(e => !e.done && daysUntil(e.key) >= 0).slice(0, 6);
+            if (list.length === 0) return null;
+            return (
+              <div className="wd-card ag-call-card">
+                <div className="wd-row"><h3 className="ag-sec" style={{ margin: 0 }}><Landmark className="w-4 h-4" style={{ display: 'inline', verticalAlign: '-3px', marginRight: 6 }} />Open calls</h3></div>
+                {list.map(e => (
+                  <button key={e.id} className="ag-st-row" onClick={() => onOpenCall(e.callId)}>
+                    <b>{new Date(e.key + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(e.key.slice(0, 4) === String(now.getFullYear()) ? {} : { year: 'numeric' }) })}</b>
+                    <span><span className="ag-st-t">{e.title}{e.limit && !e.done && daysUntil(e.key) >= 0 && daysUntil(e.key) <= 7 && <i className="ag-st-u">Urgent</i>}</span><small>{e.call}{e.done ? ' · candidature envoyée' : ''}</small></span>
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
+          {(() => {
             const list = selectedDay ? statut.filter(e => e.key === selectedDay) : statut.filter(e => daysUntil(e.key) <= 45).slice(0, 4);
             if (list.length === 0) return null;
             return (
@@ -5454,8 +5512,8 @@ function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualD
     <div className="space-y-4">
       <div className="tl-ph flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="tl-titlerow">
-          <h2 className="font-serif font-bold text-lg text-stone-900">Agenda de publication</h2>
-          <InfoTip text="Tu publies toi-même : copie le texte, ouvre le réseau, puis marque le post comme publié." />
+          <h2 className="font-serif font-bold text-lg text-stone-900">Agenda</h2>
+          <InfoTip text="Tes posts à publier, les dates de tes open calls et celles de ton statut. Pour les posts, tu publies toi-même : copie le texte, ouvre le réseau, puis marque le post comme publié." />
         </div>
       </div>
 
@@ -5488,7 +5546,7 @@ const FB_CONFIG = {
   messagingSenderId: "71278820077",
   appId: "1:71278820077:web:d6bd73aa303f2daf50eae4"
 };
-const SYNC_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'widgets.home', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue', 'portfolios'];
+const SYNC_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'widgets.home', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue', 'portfolios', 'site'];
 const lsGet = (k) => { try { return window.localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { window.localStorage.setItem(k, v); } catch (e) { /* stockage plein */ } };
 
@@ -6370,6 +6428,10 @@ button.wd-li:hover{border-color:var(--accent)}
 .sp-burger{pointer-events:none}
 .ag-ev.ag-statut{background:var(--p-lav);color:var(--ink-fixed)}
 .ag-ev.ag-statut span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ag-ev.ag-call{background:var(--p-butter);color:var(--ink-fixed)}
+.ag-ev.ag-call span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ag-call-card{border-left:4px solid var(--p-butter)}
+.ag-call-card .ag-st-row>b{min-width:88px}
 .ag-statut-card{border-left:4px solid var(--p-lav)}
 .ag-st-row{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;padding:10px 4px;border-top:1px solid var(--edge);color:var(--text);background:none;cursor:pointer}
 .ag-st-row>b{flex:none;min-width:52px;font-size:13px;color:var(--accent-text,var(--accent))}
@@ -6435,6 +6497,7 @@ button.hm-alert:hover{background:#fff}
 .hm-app.a-sceno>span{background:linear-gradient(160deg,var(--p-mint),var(--p-blue))}
 .hm-app.a-catalogue>span{background:linear-gradient(160deg,var(--p-peach),var(--p-butter))}
 .hm-app.a-portfolio>span{background:linear-gradient(160deg,var(--p-blue),var(--p-lav))}
+.hm-app.a-siteweb>span{background:linear-gradient(160deg,var(--p-pink),var(--p-peach))}
 .hm-app svg{position:relative;width:36px;height:36px;stroke-width:1.7}
 .hm-app:hover>span{transform:translateY(-4px)}.hm-app:active>span{transform:scale(.95)}
 .hm-title{margin:0 4px 10px;font-size:18px;font-weight:600;letter-spacing:-.01em}
@@ -8856,6 +8919,7 @@ function App() {
   const inSceno = space === 'sceno';
   const inCatalogue = space === 'catalogue';
   const inPortfolio = space === 'portfolio';
+  const inSiteWeb = space === 'siteweb';
   const thalieTheme = buildTheme(settings);
   // Le mode nuit est commun à tous les espaces : s'il est activé, l'espace Statut Artiste Auteur passe aussi en nuit.
   // Par défaut, l'espace suit l'apparence de Thalie ; une apparence propre reste possible dans Réglages.
@@ -8873,16 +8937,19 @@ function App() {
   };
   const openBook = (to) => { if (to === 'situation') { goBiz('situation'); return; } setLdhTab(typeof to === 'string' ? to : 'couverture'); setSpace('livre'); window.scrollTo(0, 0); };
   const leaveBook = () => { if (isProfilTab(activeTab)) setActiveTab('dashboard'); setSpace('thalie'); window.scrollTo(0, 0); };
-  const pickSpace = (id) => { if (id === 'accueil') { setSpace('accueil'); window.scrollTo(0, 0); return; } if (id === 'sceno' || id === 'catalogue' || id === 'portfolio') { prepSceno(); setSpace(id); return; } if (id === 'livre') { if (!inBook) openBook(); return; } leaveBook(); };
+  const pickSpace = (id) => { if (id === 'accueil') { setSpace('accueil'); window.scrollTo(0, 0); return; } if (id === 'sceno' || id === 'catalogue' || id === 'portfolio' || id === 'siteweb') { prepSceno(); setSpace(id); return; } if (id === 'livre') { if (!inBook) openBook(); return; } leaveBook(); };
   useEffect(() => { scenoHook = () => { setSheet(null); setSpace('sceno'); window.scrollTo(0, 0); }; return () => { scenoHook = null; }; }, []);
   useEffect(() => { catalogueHook = () => { setSheet(null); setSpace('catalogue'); window.scrollTo(0, 0); }; return () => { catalogueHook = null; }; }, []);
-  useEffect(() => { if (inSceno || inCatalogue || inPortfolio) prepSceno(); }, [inSceno, inCatalogue, inPortfolio]);
+  useEffect(() => { if (inSceno || inCatalogue || inPortfolio || inSiteWeb) prepSceno(); }, [inSceno, inCatalogue, inPortfolio, inSiteWeb]);
   // En quittant le Catalogue, ses données partent aussi vers ton compte.
   const wasCatalogue = React.useRef(inCatalogue);
   useEffect(() => { if (wasCatalogue.current && !inCatalogue && Cloud.state.user) Cloud.sync(); wasCatalogue.current = inCatalogue; }, [inCatalogue]);
   // Même chose en quittant Portfolio.
   const wasPortfolio = React.useRef(inPortfolio);
   useEffect(() => { if (wasPortfolio.current && !inPortfolio && Cloud.state.user) Cloud.sync(); wasPortfolio.current = inPortfolio; }, [inPortfolio]);
+  // Et en quittant Site web.
+  const wasSiteWeb = React.useRef(inSiteWeb);
+  useEffect(() => { if (wasSiteWeb.current && !inSiteWeb && Cloud.state.user) Cloud.sync(); wasSiteWeb.current = inSiteWeb; }, [inSiteWeb]);
   // Action rapide à lancer dans la salle 3D ou le Catalogue, une fois la page chargée.
   const frameAction = React.useRef(null);
   const openFrame = (id, action) => { frameAction.current = action; pickSpace(id); };
@@ -9234,6 +9301,8 @@ function App() {
   const go = (t) => { setSheet(null); if (t === 'statut') { openBook('calendrier'); return; } if (isProfilTab(t) && !inProfil) setRetour({ space, tab: activeTab, livre: ldhTab }); setActiveTab(t); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* facultatif */ } };
   // Depuis n'importe quel espace : les notifications et les réglages ramènent au Side Business.
   const goBiz = (t) => { setSpace('thalie'); go(t); };
+  const [callToOpen, setCallToOpen] = useState('');
+  const callDates = React.useMemo(() => callEvents(openCallsList), [openCallsList]);
   const statut = React.useMemo(() => statutEvents(bookSettings), [space, rawBookSettings, activeTab, sheet]);
   const notifs = buildNotifications({ postsList, contactsList, openCallsList, backup, statut });
   const resetWidgets = () => {
@@ -9366,6 +9435,11 @@ function App() {
         <div className="sp-scene">
           <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="portfolio.html?dans=thalie" title="Portfolio" onLoad={onFrameLoad} />
         </div>
+      </>) : inSiteWeb ? (<>
+        {header({ nav: null })}
+        <div className="sp-scene">
+          <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="siteweb.html?dans=thalie" title="Site web" onLoad={onFrameLoad} />
+        </div>
       </>) : inBook ? (
         <LivreHeures tab={ldhTab} go={ldhGo} header={header} bs={bookSettings} setBs={setBookSettings} thalieSettings={settings} bgImage={ldhBg} setBgImage={setLdhBg} notify={notify} onWin={addWin} startAdd={startPapier} onStartAdd={() => setStartPapier(false)} />
       ) : (<>
@@ -9425,7 +9499,7 @@ function App() {
           )}
 
           {tab === 'agenda' && (
-            <AgendaView mediaList={mediaList} statut={statut} onOpenStatut={() => openBook('calendrier')}
+            <AgendaView calls={callDates} onOpenCall={(id) => { setCallToOpen(id); go('opencalls'); }} mediaList={mediaList} statut={statut} onOpenStatut={() => openBook('calendrier')}
               postsList={postsList}
               setPostsList={setPostsList}
               notify={notify}
@@ -9446,7 +9520,7 @@ function App() {
           )}
 
           {tab === 'opencalls' && (
-            <OpenCallsView onWin={addWin} setOpenCallsList={setOpenCallsList} mediaList={mediaList} documents={documents} setDocuments={setDocuments}
+            <OpenCallsView openId={callToOpen} onOpened={() => setCallToOpen('')} onWin={addWin} setOpenCallsList={setOpenCallsList} mediaList={mediaList} documents={documents} setDocuments={setDocuments}
               openCallsList={openCallsList}
               notify={notify}
             />

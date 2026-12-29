@@ -2707,15 +2707,14 @@ const defaultMailSubject = (title, name) => ['Candidature', String(title || '').
 const mailSubjectOf = (o, name) => (typeof o.mailSubject === 'string' ? o.mailSubject : defaultMailSubject(o.title, name));
 // Une candidature déjà envoyée n'a plus de mail à écrire.
 const mailDone = (o) => !!o.mailNone || CALL_DONE_STATUSES.includes(callStatus(o)) || (!!mailSubjectOf(o).trim() && !!(o.mailBody || '').trim());
-// Les 5 étapes d'une candidature se déduisent de la fiche : rien de plus à saisir.
+// Les 4 étapes d'une candidature se déduisent de la fiche : rien de plus à saisir.
 function callSteps(o) {
   const reqs = (o.info && o.info.requiredDocs) || [];
   const left = reqs.filter(d => !d.done).length;
   return [
     { id: 'read', label: 'Lire l’appel', done: hasInfo(o), todo: o.callPdf ? 'Demander à l’assistante de lire l’appel' : 'Ajouter le PDF de l’appel' },
-    { id: 'pieces', label: 'Choisir les pièces', done: (o.mediaIds || []).length > 0, todo: 'Choisir les pièces à présenter' },
+    { id: 'docs', label: 'Choisir les pièces à envoyer', done: reqs.length ? left === 0 : (o.docIds || []).length > 0, todo: reqs.length ? `Cocher les pièces demandées (${left} restante${left > 1 ? 's' : ''})` : 'Joindre tes documents' },
     { id: 'mail', label: o.mailNone ? 'Pas de mail à envoyer' : 'Écrire le mail d’accompagnement', done: mailDone(o), todo: (o.mailBody || '').trim() && !mailSubjectOf(o).trim() ? 'Ajouter l’objet du mail' : 'Écrire le mail d’accompagnement' },
-    { id: 'docs', label: 'Réunir les documents', done: reqs.length ? left === 0 : (o.docIds || []).length > 0, todo: reqs.length ? `Cocher les pièces demandées (${left} restante${left > 1 ? 's' : ''})` : 'Joindre tes documents' },
     { id: 'send', label: 'Envoyer', done: CALL_DONE_STATUSES.includes(callStatus(o)), todo: 'Marquer comme envoyée' }
   ];
 }
@@ -2879,11 +2878,7 @@ const buildDossierText = (o, mediaList, documents, name) => {
     '',
     'DOCUMENTS À JOINDRE',
     ...(docs.length ? docs.map(d => `- ${d.kind} : ${d.title} (${d.name})`) : ['(aucun document joint)']),
-    '',
-    'PIÈCES DE L’ATELIER',
-    ...(items.length
-      ? items.map(m => `- [${TYPE_LABELS[m.type] || 'Photo'}] ${m.title}${(m.tags || []).length ? ' · ' + m.tags.join(', ') : ''}${m.notes ? ' · ' + m.notes : ''}`)
-      : ['(aucune pièce choisie)'])
+    ...(items.length ? ['', 'PIÈCES DE L’ATELIER', ...items.map(m => `- [${TYPE_LABELS[m.type] || 'Photo'}] ${m.title}${(m.tags || []).length ? ' · ' + m.tags.join(', ') : ''}${m.notes ? ' · ' + m.notes : ''}`)] : [])
   ].filter(l => l !== null).join('\n');
 };
 
@@ -3062,9 +3057,14 @@ function OpenCallsView({ onWin = () => {}, openCallsList, setOpenCallsList, medi
 
   const runStep = (o, id) => {
     if (id === 'read') { if (o.callPdf) setBridgeId(o.id); else startEdit(o); }
-    else if (id === 'pieces') startEdit(o);
     else if (id === 'mail') editMail(o);
-    else if (id === 'docs') setPickerId(o.id);
+    else if (id === 'docs') {
+      setPickerId(o.id);
+      setTimeout(() => {
+        const card = document.getElementById('oc-docs');
+        if (card) card.scrollIntoView({ block: 'center' });
+      }, 60);
+    }
     else if (id === 'send') setCallStatus(o, 'Envoyée');
   };
 
@@ -3258,24 +3258,21 @@ function OpenCallsView({ onWin = () => {}, openCallsList, setOpenCallsList, medi
             className="p-2 bg-white border border-[#EBE5DA] rounded-xl text-xs text-stone-700"
           />
         </div>
-      </div>
-
-      <div className="wd-card fm-wide">
-        <h4 className="wd-h">Pièces de l’atelier à présenter ({draft.mediaIds.length})</h4>
-        {mediaList.length === 0 ? (
-          <p className="text-xs text-stone-500">Ton atelier est vide : ajoute des photos, vidéos ou textes dans le Studio.</p>
-        ) : (
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto" style={{ maxHeight: '15rem' }}>
-            {mediaList.map(m => {
-              const on = draft.mediaIds.includes(m.id);
-              return (
-                <button type="button" key={m.id} onClick={() => toggleIn('mediaIds', m.id)} aria-pressed={on} className={`text-left p-1 rounded-xl border bg-white ${on ? 'border-[#2C2927] ring-2 ring-stone-900/10' : 'border-[#EFECE6]'}`}>
-                  <MediaThumb key={m.url} m={m} />
-                  <p className="text-xs text-stone-800 truncate mt-1 px-0.5">{on && <span className="text-emerald-700">✓ </span>}{m.title}</p>
-                </button>
-              );
-            })}
-          </div>
+        {mediaList.length > 0 && (
+          <details style={{ padding: '10px 12px' }}>
+            <summary className="oc-link" style={{ cursor: 'pointer' }}>Ajouter des éléments de l’Atelier (facultatif){draft.mediaIds.length > 0 ? ` · ${plural(draft.mediaIds.length, 'choisi', 'choisis')}` : ''}</summary>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 overflow-y-auto mt-2" style={{ maxHeight: '15rem' }}>
+              {mediaList.map(m => {
+                const on = draft.mediaIds.includes(m.id);
+                return (
+                  <button type="button" key={m.id} onClick={() => toggleIn('mediaIds', m.id)} aria-pressed={on} className={`text-left p-1 rounded-xl border bg-white ${on ? 'border-[#2C2927] ring-2 ring-stone-900/10' : 'border-[#EFECE6]'}`}>
+                    <MediaThumb key={m.url} m={m} />
+                    <p className="text-xs text-stone-800 truncate mt-1 px-0.5">{on && <span className="text-emerald-700">✓ </span>}{m.title}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </details>
         )}
       </div>
 
@@ -3573,7 +3570,7 @@ function OpenCallsView({ onWin = () => {}, openCallsList, setOpenCallsList, medi
                   </div>
                 )}
 
-                <div className="wd-card">
+                <div className="wd-card" id="oc-docs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="wd-h">Documents joints ({docs.length})</h3>
                     <button onClick={() => setPickerId(pickerId === o.id ? null : o.id)} aria-expanded={pickerId === o.id} className="oc-link">

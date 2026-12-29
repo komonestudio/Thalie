@@ -187,7 +187,8 @@ window.POLICES={"ARC-400-normal":"AAEAAAAPAIAAAwBwR0RFRgZJBiQAAKF0AAAAOkdQT1MMgl
 /* Moteur de mise en page : des données en entrée, une liste de pages A4 paysage en sortie. Toutes les mesures sont en mm. */
 const esc=s=>String(s??'').replace(/« /g,'«\u00a0').replace(/ ([»:;!?])/g,'\u00a0$1').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mm=o=>Object.entries(o).map(([k,v])=>`${k}:${typeof v==='number'?v.toFixed(2)+'mm':v}`).join(';');
-const dims=o=>o.h&&o.l?`${String(o.h).replace('.',',')} × ${String(o.l).replace('.',',')} cm`:o.dimTexte||'';
+/* espaces insécables : les dimensions et l'année ne sont jamais coupées en fin de ligne */
+const colle=t=>t.replace(/ /g,'\u00a0'),dims=o=>o.h&&o.l?colle(`${String(o.h).replace('.',',')} × ${String(o.l).replace('.',',')} cm`):(o.dimTexte||'').length<=24?colle(o.dimTexte||''):o.dimTexte;
 const euro=n=>new Intl.NumberFormat('fr-FR').format(n).replace(/\s/g,'\u00a0')+'\u00a0€';
 const manque=o=>[!o.technique&&'technique',!o.annee&&'année',!dims(o)&&'dimensions'].filter(Boolean);
 /* place une image entière dans une zone, sans jamais la recadrer */
@@ -198,7 +199,7 @@ const img=(src,b,alt,cls='',ex=AJUSTE.has(src)?'object-fit:cover':'')=>`<img cla
 const nue=s=>s.replace(/^s[ée]rie\s+/i,''),serieDe=o=>o.serie?'Série '+nue(o.serie):'';
 /* légende d'une œuvre, toujours en un seul bloc : titre et année, série, technique et dimensions, prix */
 function legende(o,d){
-  let s=`<span><i>${esc(o.titre)}</i>${o.annee?', '+esc(o.annee):''}</span>${o.serie?`<span>${esc(serieDe(o))}</span>`:''}<span>${[o.technique,dims(o)].filter(Boolean).map(esc).join(', ')}</span>`;
+  let s=`<span><i>${esc(o.titre)}</i>${o.annee?',\u00a0'+esc(o.annee):''}</span>${o.serie?`<span>${esc(serieDe(o))}</span>`:''}<span>${[o.technique,dims(o)].filter(Boolean).map(esc).join(', ')}</span>`;
   if(d.prix)s+=`<span class="prix">${o.vendu?'Collection privée':(o.prix?euro(o.prix)+' · ':'')+'Disponible'}</span>`;
   return s}
 const mots=t=>(String(t||'').match(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)||[]).length;
@@ -355,7 +356,7 @@ function pages(d){
   const planche=(L,force,f=1,nu=L.some(o=>!o.l),mot=L.some(nToile))=>{const no=o=>mot?nToile(o):'',hn=(o,lw)=>no(o)?no(o).split(/\n+/).reduce((s,p)=>s+lignes(p,lw,8.5)*4.4,0)+3.5:0,ptn=o=>no(o)?`<div style="margin-top:2.5mm;font-size:8.5pt;line-height:1.4">${no(o).split(/\n+/).filter(p=>p.trim()).map(p=>`<p>${esc(p.trim())}</p>`).join('')}</div>`:'';const lg=o=>nu?o.ratio*100:o.la;const g=16,M=S==='plein'?14:S==='edition'?18:20,D=S==='cimaise',ech=m=>Math.min((297-2*M-g*(L.length-1))/L.reduce((s,o)=>s+lg(o),0),m/Math.max(...L.map(o=>lg(o)/o.ratio)));const kf=ech(138)*f;let HM=138,k=kf,ku=0,hc=0;
     /* hauteur des légendes : si les titres sont longs, les œuvres laissent un peu plus de place */
     const /* place réelle de chaque légende : la dernière peut déborder de sa toile, sans sortir de la page */
-    larg=(o,i)=>{const w=lg(o)*k;if(i<L.length-1)return w+g-4;const t=L.reduce((s,y)=>s+lg(y)*k,0)+g*(L.length-1);return Math.min(Math.max(w,60),(297-t)/2+w-6)},haut=()=>Math.max(...L.map((o,i)=>{const lw=larg(o,i);return hn(o,lw)+(D?4.05*(lignes(o.titre+', 2026',lw,8.5)+(o.serie?lignes(serieDe(o),lw,8.5):0)+lignes([o.technique,dims(o)].filter(Boolean).join(', '),lw,8.5)+(d.prix?1:0)):(S==='edition'?5.8:5.2)*lignes(o.titre+', 2026',lw,S==='edition'?13:10.5)+5*(1+(o.serie?lignes(serieDe(o),lw,10):0)+lignes(o.technique,lw,10)+1+(d.prix?1:0)))}));
+    larg=(o,i)=>{const w=lg(o)*k;if(i<L.length-1)return w+g-4;const t=L.reduce((s,y)=>s+lg(y)*k,0)+g*(L.length-1);return Math.min(Math.max(w,60),(297-t)/2+w-6)},haut=()=>Math.max(...L.map((o,i)=>{const lw=larg(o,i);return hn(o,lw)+(D?4.05*(lignes(o.titre+', 2026',lw,8.5)+(o.serie?lignes(serieDe(o),lw,8.5):0)+(lignes([o.technique,dims(o)].filter(Boolean).join(', '),lw,8.5)>1?lignes(o.technique,lw,8.5)+1:1)+(d.prix?1:0)):(S==='edition'?5.8:5.2)*lignes(o.titre+', 2026',lw,S==='edition'?13:10.5)+5*(1+(o.serie?lignes(serieDe(o),lw,10):0)+lignes(o.technique,lw,10)+1+(d.prix?1:0)))}));
     for(let e=0;e<3;e++){hc=haut();HM=Math.min(138,D?198-hc-28:168-hc);ku=ech(HM);k=Math.min(ku,kf)}
     const w=L.map(o=>lg(o)*k),t=w.reduce((a,b)=>a+b,0)+g*(L.length-1),H=Math.max(...L.map((o,i)=>w[i]/o.ratio));
     /* notes trop longues sous plusieurs toiles : on garde des toiles assez grandes, et Thalie le signale */

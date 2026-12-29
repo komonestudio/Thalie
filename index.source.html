@@ -2702,6 +2702,11 @@ const sortCalls = (list) => [...list].sort((a, b) => {
 });
 
 const CALL_DONE_STATUSES = ['Envoyée', 'Acceptée', 'Refusée'];
+// Mail d'accompagnement. Tant que l'objet n'est pas modifié (mailSubject vide de valeur), il est proposé à partir de l'appel et du nom.
+const defaultMailSubject = (title, name) => ['Candidature', String(title || '').trim(), name && name !== DEFAULT_PROFILE.name ? String(name).trim() : ''].filter(Boolean).join(' – ');
+const mailSubjectOf = (o, name) => (typeof o.mailSubject === 'string' ? o.mailSubject : defaultMailSubject(o.title, name));
+// Une candidature déjà envoyée n'a plus de mail à écrire.
+const mailDone = (o) => !!o.mailNone || CALL_DONE_STATUSES.includes(callStatus(o)) || (!!mailSubjectOf(o).trim() && !!(o.mailBody || '').trim());
 // Les 5 étapes d'une candidature se déduisent de la fiche : rien de plus à saisir.
 function callSteps(o) {
   const reqs = (o.info && o.info.requiredDocs) || [];
@@ -2709,7 +2714,7 @@ function callSteps(o) {
   return [
     { id: 'read', label: 'Lire l’appel', done: hasInfo(o), todo: o.callPdf ? 'Demander à l’assistante de lire l’appel' : 'Ajouter le PDF de l’appel' },
     { id: 'pieces', label: 'Choisir les pièces', done: (o.mediaIds || []).length > 0, todo: 'Choisir les pièces à présenter' },
-    { id: 'statement', label: 'Écrire le statement', done: !!(o.statement || '').trim(), todo: 'Écrire le statement' },
+    { id: 'mail', label: o.mailNone ? 'Pas de mail à envoyer' : 'Écrire le mail d’accompagnement', done: mailDone(o), todo: (o.mailBody || '').trim() && !mailSubjectOf(o).trim() ? 'Ajouter l’objet du mail' : 'Écrire le mail d’accompagnement' },
     { id: 'docs', label: 'Réunir les documents', done: reqs.length ? left === 0 : (o.docIds || []).length > 0, todo: reqs.length ? `Cocher les pièces demandées (${left} restante${left > 1 ? 's' : ''})` : 'Joindre tes documents' },
     { id: 'send', label: 'Envoyer', done: CALL_DONE_STATUSES.includes(callStatus(o)), todo: 'Marquer comme envoyée' }
   ];
@@ -2789,6 +2794,7 @@ const draftFromCall = (o) => {
   const i = o.info || EMPTY_INFO;
   return {
     title: o.title || '', deadline: o.deadline || '', match: o.match || '', statement: o.statement || '',
+    mailSubject: typeof o.mailSubject === 'string' ? o.mailSubject : null, mailBody: o.mailBody || '', mailNone: !!o.mailNone,
     mediaIds: o.mediaIds || [], docIds: o.docIds || [], callPdf: o.callPdf || null,
     organizer: i.organizer || '', link: i.link || '', summary: i.summary || '', eligibility: i.eligibility || '',
     fees: i.fees || '', themes: i.themes || '', contact: i.contact || '',
@@ -2797,6 +2803,7 @@ const draftFromCall = (o) => {
 };
 const callFromDraft = (d, prev) => ({
   title: d.title.trim(), deadline: d.deadline, match: d.match, statement: d.statement,
+  mailSubject: d.mailSubject, mailBody: d.mailBody, mailNone: d.mailNone,
   mediaIds: d.mediaIds, docIds: d.docIds, callPdf: d.callPdf,
   info: {
     organizer: d.organizer.trim(), link: d.link.trim(), summary: d.summary.trim(), eligibility: d.eligibility.trim(),
@@ -2844,7 +2851,7 @@ const parseCallReply = (reply) => {
   };
 };
 
-const buildDossierText = (o, mediaList, documents) => {
+const buildDossierText = (o, mediaList, documents, name) => {
   const docs = (o.docIds || []).map(id => documents.find(d => d.id === id)).filter(Boolean);
   const items = (o.mediaIds || []).map(id => mediaList.find(m => m.id === id)).filter(Boolean);
   const i = o.info || EMPTY_INFO;
@@ -2866,8 +2873,9 @@ const buildDossierText = (o, mediaList, documents) => {
     ...section('CONTACT', i.contact),
     ...section('LIEN', i.link),
     '',
-    'STATEMENT',
-    o.statement || '(à écrire)',
+    'MAIL D’ACCOMPAGNEMENT',
+    ...(o.mailNone ? ['(pas de mail à envoyer)'] : [`Objet : ${mailSubjectOf(o, name) || '(à écrire)'}`, '', (o.mailBody || '').trim() ? o.mailBody : '(message à écrire)']),
+    ...section('STATEMENT', o.statement),
     '',
     'DOCUMENTS À JOINDRE',
     ...(docs.length ? docs.map(d => `- ${d.kind} : ${d.title} (${d.name})`) : ['(aucun document joint)']),
@@ -2880,6 +2888,7 @@ const buildDossierText = (o, mediaList, documents) => {
 };
 
 function OpenCallsView({ onWin = () => {}, openCallsList, setOpenCallsList, mediaList = [], documents = [], setDocuments, notify }) {
+  const { profile } = React.useContext(UiContext);
   const [editId, setEditId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [confirmId, setConfirmId] = useState(null);
@@ -3031,9 +3040,30 @@ function OpenCallsView({ onWin = () => {}, openCallsList, setOpenCallsList, medi
       : x)));
   };
 
+  // Ouvre la fiche directement sur le mail.
+  const editMail = (o) => {
+    startEdit(o);
+    setTimeout(() => {
+      const card = document.getElementById('oc-mail');
+      if (!card) return;
+      card.scrollIntoView({ block: 'center' });
+      const field = card.querySelector('textarea');
+      if (field) field.focus({ preventScroll: true });
+    }, 60);
+  };
+  const setMailNone = (o, none) => {
+    setOpenCallsList(list => list.map(x => (x.id === o.id ? { ...x, mailNone: none } : x)));
+    notify(none ? 'C’est noté : pas de mail à envoyer pour cet appel.' : 'Le mail est de nouveau prévu pour cet appel.');
+  };
+  const copyPart = async (text, done) => {
+    const ok = await copyText(text);
+    notify(ok ? done : 'Copie impossible : sélectionne le texte et copie-le à la main.');
+  };
+
   const runStep = (o, id) => {
     if (id === 'read') { if (o.callPdf) setBridgeId(o.id); else startEdit(o); }
-    else if (id === 'pieces' || id === 'statement') startEdit(o);
+    else if (id === 'pieces') startEdit(o);
+    else if (id === 'mail') editMail(o);
     else if (id === 'docs') setPickerId(o.id);
     else if (id === 'send') setCallStatus(o, 'Envoyée');
   };
@@ -3081,11 +3111,11 @@ function OpenCallsView({ onWin = () => {}, openCallsList, setOpenCallsList, medi
   };
 
   const copyDossier = async (o) => {
-    const ok = await copyText(buildDossierText(o, mediaList, documents));
+    const ok = await copyText(buildDossierText(o, mediaList, documents, profile.name));
     notify(ok ? 'Dossier copié' : 'Copie impossible : télécharge-le à la place.');
   };
   const downloadDossier = (o) => {
-    saveBlobAs(new Blob([buildDossierText(o, mediaList, documents)], { type: 'text/plain;charset=utf-8' }), `dossier-${slugify(o.title) || 'candidature'}.txt`);
+    saveBlobAs(new Blob([buildDossierText(o, mediaList, documents, profile.name)], { type: 'text/plain;charset=utf-8' }), `dossier-${slugify(o.title) || 'candidature'}.txt`);
     notify('Dossier téléchargé Pense à joindre aussi tes PDF et tes visuels.');
   };
 
@@ -3172,9 +3202,31 @@ function OpenCallsView({ onWin = () => {}, openCallsList, setOpenCallsList, medi
         </div>
       </details>
 
-      <div className="wd-card">
-        <h4 className="wd-h">Ton statement</h4>
-        <textarea value={draft.statement} onChange={setField('statement')} placeholder="Ton statement (ta démarche, en quelques lignes)…" aria-label="Statement" className={FIELD_CLS + ' h-28'} />
+      <div className="wd-card" id="oc-mail">
+        <h4 className="wd-h">Mail d’accompagnement</h4>
+        <label className="flex items-center gap-2 text-xs text-stone-700 cursor-pointer">
+          <input type="checkbox" checked={draft.mailNone} onChange={(e) => { const on = e.target.checked; setDraft(d => ({ ...d, mailNone: on })); }} className="w-4 h-4 rounded border-stone-300 text-amber-800" />
+          <span>Pas de mail à envoyer (candidature en ligne, par exemple)</span>
+        </label>
+        {!draft.mailNone && (
+          <>
+            <label className="block space-y-1 text-xs text-stone-700">
+              <span className="font-bold">Objet</span>
+              <input type="text" value={mailSubjectOf(draft, profile.name)} onChange={setField('mailSubject')} placeholder="Objet du mail" className={FIELD_CLS} />
+            </label>
+            {draft.mailSubject !== null && draft.mailSubject !== defaultMailSubject(draft.title, profile.name) && (
+              <button type="button" onClick={() => setDraft(d => ({ ...d, mailSubject: null }))} className="oc-link self-start text-left">Remettre l’objet proposé</button>
+            )}
+            <label className="block space-y-1 text-xs text-stone-700">
+              <span className="font-bold">Message</span>
+              <textarea value={draft.mailBody} onChange={setField('mailBody')} placeholder="Bonjour, je vous adresse ma candidature pour…" className={FIELD_CLS + ' h-40'} />
+            </label>
+          </>
+        )}
+        <details style={{ padding: '10px 12px' }}>
+          <summary className="oc-link" style={{ cursor: 'pointer' }}>Statement (facultatif){draft.statement.trim() ? ' · déjà écrit' : ''}</summary>
+          <textarea value={draft.statement} onChange={setField('statement')} placeholder="Si l’appel le demande : ta démarche, en quelques lignes…" aria-label="Statement" className={FIELD_CLS + ' h-28 mt-2'} />
+        </details>
       </div>
 
       <div className="wd-card">
@@ -3480,6 +3532,31 @@ function OpenCallsView({ onWin = () => {}, openCallsList, setOpenCallsList, medi
                   )}
                   {o.match && <div className="oc-txt">🎯 Série / projet présenté : <strong>{o.match}</strong></div>}
                   {o.statement && <div className="oc-txt font-sans"><strong>Statement :</strong> « {o.statement} »</div>}
+                </div>
+
+                <div className="wd-card oc-info">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="wd-h">Mail d’accompagnement</h3>
+                    {!o.mailNone && <button onClick={() => editMail(o)} className="oc-link">{(o.mailBody || '').trim() ? 'Modifier le mail' : 'Écrire le mail'}</button>}
+                  </div>
+                  {o.mailNone ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="oc-sub">Pas de mail à envoyer pour cet appel.</p>
+                      <button onClick={() => setMailNone(o, false)} className="oc-link">Prévoir un mail</button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="oc-txt font-sans"><strong>Objet :</strong> {mailSubjectOf(o, profile.name) || 'à écrire'}</div>
+                      {(o.mailBody || '').trim()
+                        ? <div className="oc-txt font-sans">{o.mailBody}</div>
+                        : <p className="oc-sub">Le message n’est pas encore écrit.</p>}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {mailSubjectOf(o, profile.name).trim() && <button onClick={() => copyPart(mailSubjectOf(o, profile.name), 'Objet copié')} className="wd-btn"><Copy className="w-4 h-4" />Copier l’objet</button>}
+                        {(o.mailBody || '').trim() && <button onClick={() => copyPart(o.mailBody, 'Message copié')} className="wd-btn"><Copy className="w-4 h-4" />Copier le message</button>}
+                        {!(o.mailBody || '').trim() && <button onClick={() => setMailNone(o, true)} className="oc-link">Pas de mail à envoyer</button>}
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
 

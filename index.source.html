@@ -729,14 +729,14 @@ function SettingsView({ notify }) {
         <div className="st-col">
       <Section icon={<Settings className="w-4 h-4" />} title="Utilisation" desc="Ce qui s’affiche et comment l’espace démarre.">
         <div className="space-y-3">
-          <Toggle checked={settings.showTimer} onChange={(v) => setSettings({ showTimer: v })} label="Minuteur « Session flash »" hint="Le minuteur de la page Aujourd’hui du Side Business." />
+          <Toggle checked={settings.showTimer} onChange={(v) => setSettings({ showTimer: v })} label="Minuteur « Session flash »" hint="Le minuteur de la page Aujourd’hui de Communication et réseaux." />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-          <Field label="Page d’ouverture du Side Business">{sel(settings.startTab, (v) => setSettings({ startTab: v }), START_TABS, 'Page d’ouverture')}</Field>
+          <Field label="Page d’ouverture de Communication et réseaux">{sel(settings.startTab, (v) => setSettings({ startTab: v }), START_TABS, 'Page d’ouverture')}</Field>
           <Field label="Durée du minuteur">{sel(String(settings.timerMinutes), (v) => setSettings({ timerMinutes: Number(v) }), [10, 15, 20, 25, 30, 45, 60].map(n => [String(n), `${n} minutes`]), 'Durée du minuteur')}</Field>
           <Field label="Durée des notifications">{sel(String(settings.toastSeconds), (v) => setSettings({ toastSeconds: Number(v) }), [[2, '2 secondes'], [3, '3 secondes'], [5, '5 secondes'], [8, '8 secondes']].map(([n, l]) => [String(n), l]), 'Durée des notifications')}</Field>
           <Field label="Rappel de sauvegarde" hint="Te prévient si tu n’as pas téléchargé de sauvegarde complète (.zip) depuis…">{sel(String(settings.backupReminderDays), (v) => setSettings({ backupReminderDays: Number(v) }), [['14', '14 jours'], ['30', '30 jours'], ['60', '60 jours'], ['0', 'Jamais']], 'Rappel de sauvegarde')}</Field>
-          <Field label="Objectif de publication" hint="Pour « Ma semaine », sur la page Aujourd’hui du Side Business.">{sel(String(settings.weeklyGoal), (v) => setSettings({ weeklyGoal: Number(v) }), [1, 2, 3, 4, 5, 7].map(n => [String(n), `${n} post${n > 1 ? 's' : ''} par semaine`]), 'Objectif de publication')}</Field>
+          <Field label="Objectif de publication" hint="Pour « Ma semaine », sur la page Aujourd’hui de Communication et réseaux.">{sel(String(settings.weeklyGoal), (v) => setSettings({ weeklyGoal: Number(v) }), [1, 2, 3, 4, 5, 7].map(n => [String(n), `${n} post${n > 1 ? 's' : ''} par semaine`]), 'Objectif de publication')}</Field>
         </div>
       </Section>
 
@@ -798,14 +798,18 @@ const backupInfo = (lastBackup, since, days) => {
   return { n, never: !lastBackup, due: days > 0 && n >= days };
 };
 
+// Un post est en retard quand son jour est passé, ou son heure s'il en a une aujourd'hui.
+const postLate = (p) => {
+  const now = new Date(), today = toIso(now);
+  return !!p.date && (p.date < today || (p.date === today && !!p.time && p.time < `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`));
+};
 function buildTodayActions({ postsList, contactsList, openCallsList, backup }) {
   const now = new Date();
   const today = toIso(now);
-  const nowKey = `${today}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const acts = [];
 
   postsList.filter(p => p.status !== 'published').forEach(p => {
-    const late = `${p.date}T${p.time || '00:00'}` < nowKey;
+    const late = postLate(p);
     const soon = p.date >= today && daysUntil(p.date) <= 2;
     if (late) {
       acts.push({ id: 'p' + p.id, score: 90, tone: 'rose', tab: 'agenda', emoji: '📣', title: `Publier « ${p.title} »`, sub: `${PLATFORMS[p.platform] || 'Post'} · prévu le ${fmtLong(p.date)}${p.time ? ' à ' + p.time : ''}, en retard`, cta: 'Ouvrir l’agenda' });
@@ -863,32 +867,37 @@ const TYPE_ICON_C = { image: ImageIcon, video: Video, text: PenLine };
 
 // --- Cloche : retards, échéances, rappels ---
 function buildNotifications({ postsList, contactsList, openCallsList, backup, statut = [], visites = [] }) {
-  const now = new Date();
-  const today = toIso(now);
-  const nowKey = `${today}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const today = toIso(new Date());
+  // « n » : jours restants, pour montrer le plus pressé en premier.
   const late = [], due = [], remind = [];
-  postsList.filter(p => p.status !== 'published' && `${p.date}T${p.time || '00:00'}` < nowKey).forEach(p => {
-    late.push({ id: 'p' + p.id, tab: 'agenda', Icon: Megaphone, title: `Publier « ${p.title} »`, sub: `${PLATFORMS[p.platform] || 'Post'} · prévu le ${fmtLong(p.date)}` });
+  postsList.filter(p => p.status !== 'published' && p.date).forEach(p => {
+    const n = daysUntil(p.date), reseau = PLATFORMS[p.platform] || 'Post';
+    if (postLate(p)) late.push({ id: 'p' + p.id, n, tab: 'agenda', Icon: Megaphone, title: `Publier « ${p.title} »`, sub: `${reseau} · prévu ${n === 0 ? 'aujourd’hui à ' + p.time : 'le ' + fmtLong(p.date)}` });
+    else if (n <= 1) due.push({ id: 'p' + p.id, n, tab: 'agenda', Icon: Megaphone, title: `Publier « ${p.title} »`, sub: `${reseau} · ${n === 0 ? 'aujourd’hui' : 'demain'}${p.time ? ' à ' + p.time : ''}` });
   });
   contactsList.filter(c => c.followUpDate && c.followUpDate <= today).forEach(c => {
     const n = daysSince(c.followUpDate);
-    (n > 0 ? late : due).push({ id: 'c' + c.id, tab: 'contacts', Icon: Mail, title: `Relancer ${c.name}`, sub: n > 0 ? `Relance en retard de ${plural(n, 'jour', 'jours')}` : 'Relance prévue aujourd’hui' });
+    (n > 0 ? late : due).push({ id: 'c' + c.id, n: -n, tab: 'contacts', Icon: Mail, title: `Relancer ${c.name}`, sub: n > 0 ? `Relance en retard de ${plural(n, 'jour', 'jours')}` : 'Relance prévue aujourd’hui' });
   });
   openCallsList.filter(isCallOpen).forEach(o => {
     if (!o.deadline) return;
     const n = daysUntil(o.deadline);
     if (n > 21) return;
     const cp = callProgress(o);
-    (n < 0 ? late : due).push({ id: 'o' + o.id, tab: 'opencalls', Icon: Landmark, title: o.title, sub: `${n < 0 ? 'Date limite ' + deadlineLabel(o.deadline) : 'Date limite ' + deadlineLabel(o.deadline)}${cp.next ? ` · étape ${cp.nextIndex} sur ${cp.total}` : ''}` });
+    (n < 0 ? late : due).push({ id: 'o' + o.id, n, tab: 'opencalls', Icon: Landmark, title: o.title, sub: `Date limite ${deadlineLabel(o.deadline)}${cp.next ? ` · étape ${cp.nextIndex} sur ${cp.total}` : ''}` });
   });
   statut.forEach(e => {
+    if (e.retard) { late.push({ id: 's' + e.id, n: daysUntil(e.key), tab: 'statut-todo', Icon: BookOpen, title: e.title, sub: `Statut Artiste Auteur · ${e.retard}` }); return; }
+    if (!e.key) { due.push({ id: 's' + e.id, n: 0, tab: 'statut-todo', Icon: BookOpen, title: e.title, sub: 'Statut Artiste Auteur · urgent, à faire dès que possible' }); return; }
     const n = daysUntil(e.key);
-    if (n > 14) return;
-    due.push({ id: 's' + e.id, tab: 'statut', Icon: BookOpen, title: e.title, sub: `Statut Artiste Auteur · ${n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : 'dans ' + n + ' jours'}${e.approx ? ' (à confirmer)' : ''}` });
+    due.push({ id: 's' + e.id, n, tab: 'statut', Icon: BookOpen, title: e.title, sub: `Statut Artiste Auteur · ${e.prio === 'urgent' ? 'urgent, ' : ''}${n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : 'dans ' + n + ' jours'}${e.approx ? ' (à confirmer)' : ''}` });
   });
-  visites.filter(v => !v.done && !v.vu).forEach(v => {
-    due.unshift({ id: 'v' + v.id, tab: 'visites', Icon: CalendarDays, title: `Nouvelle visite du studio : ${v.nom}`, sub: `${fmtLong(v.key)} à ${v.time}, ${v.min} minutes` });
+  visites.filter(v => !v.done && (!v.vu || daysUntil(v.key) <= 1)).forEach(v => {
+    const n = daysUntil(v.key);
+    due.push({ id: 'v' + v.id, n: v.vu ? n : -1, tab: 'visites', Icon: CalendarDays, title: `${v.vu ? 'Visite' : 'Nouvelle visite'} du studio : ${v.nom}`, sub: `${n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : fmtLong(v.key)} à ${v.time}, ${v.min} minutes` });
   });
+  late.sort((a, b) => a.n - b.n);
+  due.sort((a, b) => a.n - b.n);
   if (backup.due) {
     remind.push({ id: 'backup', tab: 'cloud', Icon: ShieldCheck, title: 'Faire une sauvegarde', sub: backup.never ? 'Tu n’as encore jamais téléchargé de sauvegarde' : `La dernière date de ${plural(backup.n, 'jour', 'jours')}` });
   }
@@ -1200,7 +1209,7 @@ function HomeWidgets(props) {
   );
 }
 
-// --- AUJOURD'HUI (Side Business) : une page fixe, avec les cartes corail, pastel et verre de Thalie. ---
+// --- AUJOURD'HUI (Communication et réseaux) : une page fixe, avec les cartes corail, pastel et verre de Thalie. ---
 // Uniquement les posts, les relances et les candidatures ; le reste (sauvegarde, statut, ventes) est sur l'accueil de Thalie.
 const SIDE_KINDS = {
   agenda: { color: 'var(--p-rose)', Icon: CalendarDays, open: 'Voir dans l’agenda' },
@@ -1405,7 +1414,7 @@ function NotifPanel({ open, onClose, data, go, mobile }) {
       <div className={mobile ? 'tl-sheet' : 'tl-pop'} role="dialog" aria-label="Notifications">
         {mobile && <div className="tl-handle" />}
         <div className="wd-row"><h3 className="wd-h2">Notifications</h3>{data.total > 0 && <span className="wd-pill wd-sp">{data.total}</span>}<button className="wd-ib" onClick={onClose} aria-label="Fermer" style={data.total > 0 ? undefined : { marginLeft: 'auto' }}><XIcon className="w-4 h-4" /></button></div>
-        {data.groups.length === 0 && <div className="wd-empty" style={{ marginTop: 10 }}>Tout est à jour Rien en retard, aucune échéance proche.</div>}
+        {data.groups.length === 0 && <div className="wd-empty" style={{ marginTop: 10 }}>Rien d’urgent : aucun retard et aucune échéance proche.</div>}
         <div className="wd-scroll">
           {data.groups.map(g => (
             <div key={g.key}>
@@ -1445,7 +1454,7 @@ function ThalieSheet({ open, onClose, onPick }) {
 // --- « Plus » (mobile) ---
 // --- LES ESPACES DE THALIE : un menu à gauche pour passer de l'un à l'autre ---
 const SPACES = () => [
-  ['thalie', 'Side Business', Briefcase, 'Atelier, posts, réseau et open calls', 'var(--p-peach)'],
+  ['thalie', 'Communication et réseaux', Briefcase, 'Atelier, posts, contacts et open calls', 'var(--p-peach)'],
   ['livre', 'Statut Artiste Auteur', BookOpen, 'Dates, démarches et pages pratiques', 'var(--p-lav)'],
   ['sceno', 'Scénographie 3D', Cuboid, 'Tes œuvres mises en scène dans une salle', 'var(--p-mint)'],
   ['catalogue', 'Catalogue', PriceTag, 'Œuvres, stock, prix, ventes et dépenses', 'var(--p-butter)'],
@@ -1553,7 +1562,7 @@ function ThalieHome({ profile, images, notifs, openNotif, onNotifGo, onOpen, onP
                 <ArrowRight className="w-4 h-4" />
               </button>
             ))}
-            {shown.length === 0 && <div className="hm-alert"><span className="wd-ic"><Check className="w-4 h-4" /></span><span><b>Tout est à jour</b><small>Aucun retard et aucune échéance proche.</small></span></div>}
+            {shown.length === 0 && <div className="hm-alert"><span className="wd-ic"><Check className="w-4 h-4" /></span><span><b>Rien d’urgent</b><small>Aucun retard et aucune échéance proche.</small></span></div>}
           </div>
         </section>
       </div>
@@ -1568,7 +1577,7 @@ function ThalieHome({ profile, images, notifs, openNotif, onNotifGo, onOpen, onP
           {SPACES().filter(x => (actions[x[0]] || []).length > 0).map(([id, label, SI, , bg]) => (
             <div key={id} className="wd-card" style={{ '--c': bg }}>
               <h3 className="wd-h"><SI className="w-4 h-4" />{label}</h3>
-              <div className="hm-acts">{actions[id].map(([AI, text, fn]) => <button key={text} className="wd-act hm-act" onClick={fn}><span className="wd-ic"><AI className="w-4 h-4" /></span><b>{text}</b><ArrowRight className="w-4 h-4 wd-sp" /></button>)}</div>
+              <div className={`hm-acts n${actions[id].length}`}>{actions[id].map(([AI, text, fn]) => <button key={text} className="wd-act hm-act" onClick={fn}><span className="wd-ic"><AI className="w-4 h-4" /></span><b>{text}</b><ArrowRight className="w-4 h-4 wd-sp" /></button>)}</div>
             </div>
           ))}
         </div>
@@ -1602,7 +1611,7 @@ function MoreSheet({ open, onClose, go, backup }) {
 // Tout ce qui te concerne et tout ce qui se règle, pour tous les espaces de Thalie.
 const PROFILE_TABS = [['profile', 'Profil', User], ['situation', 'Ma situation', BookOpen], ['settings', 'Réglages', Sliders], ['cloud', 'Sauvegarde', ShieldCheck]];
 const isProfilTab = (t) => PROFILE_TABS.some(x => x[0] === t);
-const RETOUR_VERS = { accueil: 'Accueil', thalie: 'Side Business', livre: 'Statut Artiste Auteur', sceno: 'Scénographie 3D', catalogue: 'Catalogue', portfolio: 'Portfolio', siteweb: 'Site web' };
+const RETOUR_VERS = { accueil: 'Accueil', thalie: 'Communication et réseaux', livre: 'Statut Artiste Auteur', sceno: 'Scénographie 3D', catalogue: 'Catalogue', portfolio: 'Portfolio', siteweb: 'Site web' };
 function ProfileTabs({ tab, go, backupDue, from, onBack }) {
   return (
     <div className="pf-bar">
@@ -3850,7 +3859,7 @@ async function createFullBackup(onProgress) {
     (await catFiles()).forEach((e, i) => {
       const path = `catalogue/${String(i + 1).padStart(4, '0')}_${e.key.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
       entries.push({ name: path, blob: e.value });
-      catImgs.push({ key: e.key, path, type: e.value.type || '' });
+      catImgs.push({ key: e.key, path, type: e.value.type || '', nom: e.value.name || '' });
     });
   } catch (e) { /* Catalogue jamais ouvert ici */ }
   const manifest = { kind: 'thalie-sauvegarde', version: 2, exportedAt: new Date().toISOString(), data, files: listed, scenoImgs, catImgs };
@@ -3929,7 +3938,7 @@ async function applyBackup(parsed, onProgress) {
     if (zip && Array.isArray(manifest.catImgs)) {
       try {
         const puts = [];
-        for (const f of manifest.catImgs) { const b = await zip.get(f.path); if (b) puts.push([f.key, new Blob([b], { type: f.type || '' })]); }
+        for (const f of manifest.catImgs) { const b = await zip.get(f.path); if (b) puts.push([f.key, /^copie-/.test(f.nom || '') ? new File([b], f.nom, { type: f.type || 'image/jpeg' }) : new Blob([b], { type: f.type || '' })]); }
         await catWrite(puts);
       } catch (e) { /* Catalogue indisponible */ }
     }
@@ -4515,12 +4524,14 @@ const catTx = async (mode, fn) => {
     tx.onerror = tx.onabort = () => { db.close(); rej(tx.error); };
   });
 };
-const catFiles = async () => {
+const catKeys = () => {
   const d = catalogueData(), l = (k) => (Array.isArray(d[k]) ? d[k] : []);
-  const keys = ['sig', ...['oeuvres', 'modeles', 'perles'].flatMap(k => l(k).filter(o => o && o.image).map(o => 'img:' + o.id)), ...l('depenses').filter(x => x && x.photo).map(x => x.id)];
-  const out = await catTx('readonly', (st) => keys.map(k => { const e = { key: k }; st.get(k).onsuccess = (ev) => { e.value = ev.target.result; }; return e; }));
-  return out.filter(e => e.value);
+  let pages = {};
+  try { pages = (JSON.parse(lsGet('thalie.site') || '{}') || {}).pages || {}; } catch (e) { /* site illisible */ }
+  return ['sig', ...['oeuvres', 'modeles', 'perles'].flatMap(k => l(k).filter(o => o && o.image).map(o => 'img:' + o.id)), ...l('depenses').filter(x => x && x.photo).map(x => String(x.id)), ...Object.keys(pages).filter(k => pages[k]).map(k => 'site:' + k)];
 };
+const catRead = (keys) => catTx('readonly', (st) => keys.map(k => { const e = { key: k }; st.get(k).onsuccess = (ev) => { e.value = ev.target.result; }; return e; }));
+const catFiles = async () => (await catRead(catKeys())).filter(e => e.value);
 const catWrite = (puts) => catTx('readwrite', (st) => { puts.forEach(([k, v]) => st.put(v, k)); });
 const scenoIsImg = (k) => k.indexOf('img:') === 0;
 // Salle 3D -> copie dans Thalie (marquée comme modifiée seulement si quelque chose a changé).
@@ -5250,8 +5261,7 @@ function PostCard({ post, mediaList = [], onPatch, onStatus, onDelete, notify })
   const [confirmDelete, setConfirmDelete] = useState(false);
   const visuals = (post.mediaIds || []).map(id => mediaList.find(m => m.id === id)).filter(m => m && m.type !== 'text');
   const now = new Date();
-  const nowKey = `${toIso(now)}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const isLate = post.status !== 'published' && `${post.date}T${post.time || '00:00'}` < nowKey;
+  const isLate = post.status !== 'published' && postLate(post);
 
   const downloadVisual = (m) => downloadMedia(m, notify);
   const textToCopy = post.platform === 'gmail' ? post.content : caption;
@@ -5516,7 +5526,7 @@ function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualD
                 {list.map(e => (
                   <button key={e.id} className="ag-st-row" onClick={onOpenStatut}>
                     <b>{new Date(e.key + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</b>
-                    <span><span className="ag-st-t">{e.title}{e.prio === 'urgent' && <i className="ag-st-u">Urgent</i>}</span><small>{e.msg}</small></span>
+                    <span><span className="ag-st-t">{e.title}{e.prio === 'urgent' && daysUntil(e.key) <= 30 && <i className="ag-st-u">Urgent</i>}</span><small>{e.msg}</small></span>
                   </button>
                 ))}
               </div>
@@ -5684,11 +5694,12 @@ const Cloud = (() => {
 
   // Fichiers référencés par les listes (médias, documents, PDF d'appels) + images de profil.
   const neededFileKeys = () => {
-    const keys = new Set(['img:avatar', 'img:logo', 'img:cover', 'img:hero', 'img:bg', 'img:portrait']);
+    const keys = new Set(['img:avatar', 'img:logo', 'img:cover', 'img:hero', 'img:bg', 'img:portrait', 'img:livre-bg']);
     const read = (k) => { try { return JSON.parse(lsGet('thalie.' + k) || '[]'); } catch (e) { return []; } };
     read('media').forEach(m => { if (m && m.fileId) keys.add(m.fileId); });
     read('documents').forEach(d => { if (d && d.fileId) keys.add(d.fileId); });
     read('opencalls').forEach(o => { if (o && o.callPdf && o.callPdf.fileId) keys.add(o.callPdf.fileId); });
+    read('livre.papiers').forEach(p => { if (p && p.id) keys.add(p.id); });
     // photos des pages ajoutées dans Portfolio
     (read('portfolios').list || []).forEach(p => ((p && p.plus) || []).forEach(x => { if (x) [x.photo, ...(x.autres || [])].forEach(k => { if (k) keys.add(k); }); }));
     return keys;
@@ -5711,8 +5722,8 @@ const Cloud = (() => {
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image illisible')); };
     img.src = url;
   });
-  const smallPhoto = async (blob, png) => {
-    for (const [side, q] of [[1200, 0.72], [900, 0.6], [640, 0.5]]) {
+  const smallPhoto = async (blob, png, tailles = [[1200, 0.72], [900, 0.6], [640, 0.5]]) => {
+    for (const [side, q] of tailles) {
       const d = await shrink(blob, png ? Math.min(side, 512) : side, q, png);
       if (d.length <= 850000) return d;
     }
@@ -5727,7 +5738,8 @@ const Cloud = (() => {
     const have = new Set(local.map(f => String(f.key)));
     let notSent = 0;
     const isImg = (f) => typeof f.value === 'string' || (f.value && String(f.value.type || '').startsWith('image/'));
-    const up = local.filter(f => !manifest[f.key]);
+    // Une photo qui n'a pas pu partir est retentée une fois par jour, au lieu d'être abandonnée.
+    const up = local.filter(f => !manifest[f.key] || (manifest[f.key].skipped && isImg(f) && Date.now() - (manifest[f.key].ts || 0) > 864e5));
     let i = 0;
     for (const f of up) {
       if (!isImg(f)) { notSent++; continue; }
@@ -5766,17 +5778,95 @@ const Cloud = (() => {
       }
     } catch (e) { /* salle 3D indisponible dans ce navigateur */ }
     const down = [...neededFileKeys()].filter(k => manifest[k] && !manifest[k].skipped && !have.has(k));
-    let j = 0;
+    let j = 0, recues = 0, erreur = null;
     for (const k of down) {
       set({ msg: 'Réception des photos ' + (++j) + '/' + down.length + '…' });
-      const d = await photoDoc(k).get();
-      if (!d.exists) continue;
-      const data = d.data().data;
-      await saveFile(k, manifest[k].kind === 'string' ? data : await dataUrlToBlob(data));
+      // Une photo qui échoue n'empêche pas les suivantes d'arriver.
+      try {
+        const d = await photoDoc(k).get();
+        if (!d.exists) continue;
+        const data = d.data().data;
+        await saveFile(k, manifest[k].kind === 'string' ? data : await dataUrlToBlob(data));
+        recues++;
+      } catch (e) { erreur = e; }
     }
+    if (erreur && !recues) throw erreur;
     state.notSent = notSent;
-    return down.length > 0;
+    return recues > 0;
   }
+
+  // --- Photos du Catalogue (œuvres, goodies, tickets, signature) et des pages du site ---
+  // Elles vivent dans « atelier-tickets » ; Catalogue, Portfolio, Site web et la salle 3D les y lisent.
+  // Une copie de 1600 px part vers le compte. Un appareil ne reçoit que ce qui lui manque : l'original n'est remplacé
+  // que si la photo a été changée ailleurs. Une copie reçue s'appelle « copie-<poids de l'original>.jpg ».
+  const catDoc = () => db.collection('users').doc(state.user.uid).collection('meta').doc('catalogue');
+  const CAT_TAILLES = [[1600, 0.82], [1600, 0.7], [1400, 0.66], [1200, 0.62], [900, 0.55]];
+  let catBusy = false;
+  async function syncCatalogue() {
+    if (!state.user || !db || catBusy) return;
+    catBusy = true;
+    const recues = [];
+    let erreur = null, envoyees = 0;
+    try {
+      const keys = catKeys();
+      if (!keys.length) return;
+      const doc = await catDoc().get();
+      const list = (doc.exists && doc.data().list) || {};
+      let vu = {};
+      try { vu = JSON.parse(lsGet('thalie.catphotos') || '{}') || {}; } catch (e) { /* suivi illisible : on repart de zéro */ }
+      const note = (k, n, v) => { vu[k] = { n, v }; lsSet('thalie.catphotos', JSON.stringify(vu)); };
+      const envoyer = [], recevoir = [];
+      let retirer = false;
+      (await catRead(keys)).forEach(({ key, value }) => {
+        const r = list[key], s = vu[key];
+        const n = value ? value.size || value.length || 0 : 0;
+        // La signature retirée ici ne doit pas revenir : elle est retirée partout.
+        if (!value && key === 'sig' && s && s.n) { retirer = !r || !r.vide; note(key, 0, Date.now()); return; }
+        if (r && r.vide && (!value || (s && s.n === n))) { if (value) { catTx('readwrite', (st) => st.delete(key)).catch(() => {}); note(key, 0, r.v); } return; }
+        if (!value) { if (r) recevoir.push(key); return; }
+        if (!r || (s && s.n !== n)) { envoyer.push({ key, value, n }); return; }
+        if (!s) { note(key, n, r.v); return; }
+        if (r.v > s.v) recevoir.push(key);
+      });
+      if (retirer) { await catDoc().set({ list: { sig: { v: Date.now(), n: 0, vide: true } } }, { merge: true }); await photoDoc('cat:sig').delete(); }
+      let i = 0;
+      for (const { key, value, n } of envoyer) {
+        set({ msg: 'Envoi des photos du Catalogue ' + (++i) + '/' + envoyer.length + '…' });
+        try {
+          const data = await smallPhoto(typeof value === 'string' ? await dataUrlToBlob(value) : value, false, CAT_TAILLES);
+          if (!data) throw new Error('photo trop lourde');
+          const v = Date.now(), o = Number((/^copie-(\d+)/.exec(value.name || '') || [])[1]) || n;
+          await photoDoc('cat:' + key).set({ data, ts: v });
+          await catDoc().set({ list: { [key]: { v, n: o, vide: false } } }, { merge: true });
+          note(key, n, v);
+          envoyees++;
+        } catch (e) { erreur = e; }
+      }
+      i = 0;
+      for (const key of recevoir) {
+        set({ msg: 'Réception des photos du Catalogue ' + (++i) + '/' + recevoir.length + '…' });
+        try {
+          const d = await photoDoc('cat:' + key).get();
+          if (!d.exists) continue;
+          const f = new File([await dataUrlToBlob(d.data().data)], 'copie-' + list[key].n + '.jpg', { type: 'image/jpeg' });
+          await catWrite([[key, f]]);
+          note(key, f.size, list[key].v);
+          recues.push(key);
+          // Les photos apparaissent au fur et à mesure dans l'espace ouvert.
+          if (recues.length % 6 === 0) prevenir(recues.slice(-6));
+        } catch (e) { erreur = e; }
+      }
+      if (recues.length % 6) prevenir(recues.slice(-(recues.length % 6)));
+      if (erreur) set({ status: 'error', msg: 'Certaines photos du Catalogue ne sont pas passées (' + errText(erreur) + '). Thalie réessaiera à la prochaine synchronisation.' });
+      else if (recues.length || envoyees) set({ msg: 'Photos du Catalogue à jour.' });
+    } catch (e) {
+      set({ status: 'error', msg: 'Photos du Catalogue non synchronisées : ' + errText(e) });
+    } finally {
+      catBusy = false;
+      if (recues.length) { try { window.dispatchEvent(new CustomEvent('thalie-photos', { detail: recues.length })); } catch (e) { /* rien */ } }
+    }
+  }
+  const prevenir = (cles) => document.querySelectorAll('iframe.sp-frame').forEach(f => { try { f.contentWindow.postMessage({ thalie: 'photos-recues', cles }, window.location.origin); } catch (e) { /* espace fermé entre-temps */ } });
 
   async function sync() {
     if (!state.user || !db || state.busy) return;
@@ -5808,6 +5898,7 @@ const Cloud = (() => {
         lastSync = Date.now();
         set({ busy: false, status: 'error', msg: 'Textes synchronisés, mais pas les photos : ' + net });
         if (changed) { try { sessionStorage.setItem('thalie.synced', '1'); } catch (e2) { /* rien */ } window.location.reload(); }
+        else syncCatalogue();
         return;
       }
       lastSync = Date.now();
@@ -5818,6 +5909,7 @@ const Cloud = (() => {
         return;
       }
       set({ busy: false, status: 'ok', last: lastSync, msg: state.notSent ? state.notSent + ' fichier' + (state.notSent > 1 ? 's' : '') + ' (vidéos, PDF ou photos trop lourdes) reste' + (state.notSent > 1 ? 'nt' : '') + ' sur cet appareil : garde-les dans ta sauvegarde .zip.' : '' });
+      syncCatalogue();
     } catch (e) {
       lastSync = Date.now();
       set({ busy: false, status: 'error', msg: 'Synchronisation impossible : ' + errText(e) });
@@ -5878,7 +5970,7 @@ function CloudCard() {
         <p className="text-xs" style={{ color: 'var(--t5)' }}>Firebase n’est pas chargé : vérifie ta connexion Internet, puis recharge la page.</p>
       ) : !c.user ? (
         <form onSubmit={(e) => { e.preventDefault(); go(Cloud.signIn); }} className="flex flex-col gap-2">
-          <p className="text-xs" style={{ color: 'var(--t5)' }}>Connecte-toi pour retrouver ton studio (textes, listes et photos réduites) sur tous tes appareils. Les vidéos et les PDF restent dans ta sauvegarde .zip. Connecte d’abord l’appareil qui contient tes vraies données.</p>
+          <p className="text-xs" style={{ color: 'var(--t5)' }}>Connecte-toi pour retrouver ton studio (textes, listes et photos réduites, celles du Catalogue comprises) sur tous tes appareils. Les vidéos et les PDF restent dans ta sauvegarde .zip. Connecte d’abord l’appareil qui contient tes vraies données.</p>
           <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Adresse e-mail" aria-label="Adresse e-mail" className="tp-field" />
           <input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Mot de passe (6 caractères minimum)" aria-label="Mot de passe" className="tp-field" />
           <div className="flex flex-wrap gap-2">
@@ -6571,6 +6663,8 @@ button.hm-alert:hover{background:#fff}
   .hm-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   .wd-act.hm-act{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;min-height:92px;padding:10px}
   .wd-act.hm-act b{font-size:12.5px;line-height:1.25}.wd-act.hm-act>svg{display:none}
+  .hm-acts.n1{grid-template-columns:minmax(0,1fr)}.hm-acts.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hm-acts.n1 .hm-act,.hm-acts.n2 .hm-act{flex-direction:row;align-items:center;justify-content:flex-start;min-height:58px}
 }
 .sp-logo{width:46px;height:46px;flex:none;border-radius:50%;background:#fff;object-fit:cover;box-shadow:0 0 0 1px var(--edge)}
 .sp-head b{display:block;font-size:1.1rem;letter-spacing:.04em}
@@ -6972,7 +7066,7 @@ html,body{overflow-x:clip}
 .oc-coral .tl-pill{color:#1d1b19;background:#fff}.oc-coral .tl-pill.is-done{color:#6b655e}
 .oc-coral .tl-bar{background:rgba(29,27,25,.12)}
 .sb{display:flex;flex-direction:column;gap:16px;color:var(--text)}
-/* ---- Aujourd'hui (Side Business) ---- */
+/* ---- Aujourd'hui (Communication et réseaux) ---- */
 .sb-top{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
 .sb-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .sb-hero{display:flex;flex-direction:column}
@@ -7117,7 +7211,8 @@ const LDH_TRANCHE_MIN = { t0: 0, t1: 1, t2: 2400, t3: 9500, t4: 14100, t5: 50000
 
 // --- Dates utiles ---
 const ldhIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const ldhToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+let LDH_JOUR = null; // un autre jour que le nôtre, le temps d'un calcul (dates passées)
+const ldhToday = () => { const d = LDH_JOUR ? new Date(LDH_JOUR) : new Date(); d.setHours(0, 0, 0, 0); return d; };
 const ldhNext = (m, day, from) => {
   const t = from || ldhToday();
   const d = new Date(t.getFullYear(), m - 1, day);
@@ -7172,7 +7267,7 @@ function ldhFacts(sit, bar) {
 // --- Dates de campagne : publiées chaque printemps ; sinon, repère approximatif ---
 function ldhDeclDate(bar) {
   const d = ldhParse(bar.values.date_ouverture_declaration.value);
-  if (d && d >= ldhAddDays(ldhToday(), -60)) return { date: d, approx: false };
+  if (d && d >= ldhAddDays(ldhToday(), -60) && d <= ldhAddDays(ldhToday(), 365)) return { date: d, approx: false };
   return { date: ldhNext(4, 27), approx: true };
 }
 
@@ -7305,10 +7400,43 @@ function ldhCalendarEvents(ev, done) {
   const end = ldhAddDays(ldhToday(), 366);
   ev.active.forEach(r => {
     if (!LDH_RULES.find(x => x.id === r.id).dates) return;
-    r.dates.filter(d => d <= end).forEach(d => out.push({ date: d, rule: r, fam: ldhFamilleOf(r.page), approx: r.approx && +d === +ev.x.decl, done: !!(done && done[ldhKey(r, d)]) }));
+    r.dates.filter(d => d <= end).forEach(d => out.push({ date: d, rule: r, fam: ldhFamilleOf(r.page), approx: r.approx && +d === +ev.x.decl, done: !!(done && (done[ldhKey(r, d)] || (r.also && done[r.id]))) }));
   });
   return out.sort((x, y) => x.date - y.date);
 }
+
+// Les dates passées jamais cochées : elles restent « en retard » jusqu'à ce qu'on les coche.
+// Rien n'est enregistré : les dates sont recalculées, donc tous les appareils voient la même chose. On part du jour où
+// Thalie a commencé à les suivre (les dates d'avant n'avaient jamais été demandées), et une date ne compte que si
+// la démarche te concernait déjà ce jour-là, d'après l'historique de « Ma situation ».
+const LDH_RETARDS_DEPUIS = '2026-12-30';
+function ldhRetards(sit, bar, bs, done) {
+  const vrai = ldhToday(), out = new Map();
+  const actives = new Map(ldhEvaluate(sit, bar, bs).active.map(r => [r.id, r]));
+  const situationLe = (d) => {
+    const fin = ldhIso(ldhAddDays(d, 1)), answers = { ...(sit.answers || {}) };
+    (sit.history || []).slice().reverse().forEach(h => { if (h && h.at && ldhIso(new Date(h.at)) >= fin) answers[h.q] = h.old; });
+    return { ...sit, answers };
+  };
+  try {
+    for (let jour = ldhParse(LDH_RETARDS_DEPUIS); jour < vrai; jour = ldhAddDays(jour, 60)) {
+      LDH_JOUR = jour;
+      const ev = ldhEvaluate(sit, bar, bs);
+      ldhCalendarEvents(ev, done).forEach(e => {
+        const cle = ldhKey(e.rule, e.date);
+        if (e.date >= vrai || e.done || e.rule.prio === 'info' || !actives.has(e.rule.id) || out.has(cle)) return;
+        // L'ouverture de la déclaration peut avoir été cochée à sa date approximative, avant la date officielle.
+        if (+e.date === +ev.x.decl && Object.keys(done).some(k => { const [id, d] = k.split('@'), p = ldhParse(d); return done[k] && id === e.rule.id && p && Math.abs(p - e.date) <= 45 * 864e5; })) return;
+        LDH_JOUR = e.date;
+        const avant = ldhEvaluate(situationLe(e.date), bar, bs);
+        LDH_JOUR = jour;
+        if (avant.f.filled > 0 && avant.active.some(r => r.id === e.rule.id)) out.set(cle, { cle, date: e.date, rule: actives.get(e.rule.id), approx: !!e.approx });
+      });
+    }
+  } catch (e) { /* calcul impossible : on garde ce qui est trouvé */ } finally { LDH_JOUR = null; }
+  return [...out.values()].sort((a, b) => a.date - b.date);
+}
+const ldhRetardTxt = (d) => `prévu le ${ldhDateFr(d)}, en retard de ${plural(-ldhDaysTo(d), 'jour', 'jours')}`;
 
 // --- Recherche : insensible aux accents, avec quelques synonymes du glossaire ---
 const ldhNorm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’']/g, "'");
@@ -7842,7 +7970,7 @@ function LdhDoneList({ done, snooze, undoDone, undoLater, go }) {
 }
 
 // --- Couverture ---
-function LdhCouverture({ ev, done, snooze, onDone, onLater, undoDone, undoLater, go, sit, bar, hasUpdate, papiers = [] }) {
+function LdhCouverture({ retards = [], ev, done, snooze, onDone, onLater, undoDone, undoLater, go, sit, bar, hasUpdate, papiers = [] }) {
   const [tipShift, setTipShift] = useState(0);
   const a = sit.answers || {};
   const label = (q, v) => { const Q = LDH_QUESTIONS.find(x => x.id === q); const o = Q && Q.opts && Q.opts.find(x => x[0] === v); return o ? o[1] : ''; };
@@ -7859,7 +7987,7 @@ function LdhCouverture({ ev, done, snooze, onDone, onLater, undoDone, undoLater,
   // Jauge : ce qui a été fait ces 12 derniers mois, face à ce qui reste à faire d'ici un an.
   const yearAgo = ldhAddDays(ldhToday(), -365);
   const doneRecent = Object.keys(done).filter(k => done[k] && !k.startsWith('chk:') && (typeof done[k] !== 'string' || new Date(done[k]) >= yearAgo)).length;
-  const open = events.filter(e => !e.done && e.rule.prio !== 'info').length + cover.length;
+  const open = events.filter(e => !e.done && e.rule.prio !== 'info').length + cover.length + retards.length;
   const total = doneRecent + open;
   const pct = total ? Math.round(doneRecent / total * 100) : 0;
   const filled = ev.f.filled;
@@ -7892,6 +8020,22 @@ function LdhCouverture({ ev, done, snooze, onDone, onLater, undoDone, undoLater,
   }
   return (
     <div className="ldh-stack">
+      {retards.length > 0 && (
+        <section className="wd-card" aria-label="En retard">
+          <p className="sa-eyebrow" style={{ margin: 0 }}>En retard</p>
+          <p className="ldh-note" style={{ margin: 0 }}>Coche ce qui est déjà fait. Le reste demeure dans tes alertes jusqu’à ce que ce soit coché.</p>
+          {retards.map(e => (
+            <div key={e.cle} className="ldh-item">
+              <div className="ldh-item-t"><LdhPrio p={e.rule.prio} />{e.rule.t}</div>
+              <div className="ldh-item-m" style={{ color: 'var(--text)' }}><b>{ldhRetardTxt(e.date).replace(/^p/, 'P')}{e.approx ? ' (date à confirmer)' : ''}.</b> {e.rule.msg}</div>
+              <div className="ldh-item-a">
+                <button className="ldh-mini" onClick={() => onDone(e.rule, e.date)}><Check className="w-3.5 h-3.5" />Fait</button>
+                {e.rule.page !== 'livre' && <button className="ldh-link" style={{ fontSize: 12, marginLeft: 'auto' }} onClick={() => go('page:' + e.rule.page)}>Voir la fiche</button>}
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
       <div className="sa-top">
         <section className="wd-card sa-hero">
           <p className="sa-eyebrow">Ma prochaine étape</p>
@@ -7907,8 +8051,8 @@ function LdhCouverture({ ev, done, snooze, onDone, onLater, undoDone, undoLater,
               {!hero && <button className="wd-btn sa-big" onClick={() => onLater(heroRule)}><Clock className="w-4 h-4" />Plus tard</button>}
             </div>
           </>) : (<>
-            <h1 className="sa-h1">Tout est à jour</h1>
-            <p style={{ margin: 0 }}>Rien à faire pour le moment. Profites-en pour créer !</p>
+            <h1 className="sa-h1">{retards.length ? 'Plus que le retard à rattraper' : 'Tout est à jour'}</h1>
+            <p style={{ margin: 0 }}>{retards.length ? 'Rien d’autre n’est prévu pour le moment.' : 'Rien à faire pour le moment. Profites-en pour créer !'}</p>
           </>)}
         </section>
         <section className="wd-card sa-gauge">
@@ -8520,7 +8664,7 @@ function LdhReglages({ bs, setBs, thalieSettings, bgImage, setBgImage, notify, e
     <div className="space-y-6">
       <div className="wd-row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         {!embedded && <div><h1 className="ldh-title" style={{ fontSize: 36, margin: 0 }}>Apparence de cet espace</h1><p className="ldh-note" style={{ margin: '4px 0 0', fontSize: 12.5 }}>Couleurs, polices et fond propres au Statut Artiste Auteur. Le mode nuit, lui, est commun à tous les espaces.</p></div>}
-        {bs.ownLook && <button className="wd-btn wd-sp" onClick={() => { setBs(s => ({ ...ldhSettingsOf(s), ...thalieSettings, updateMonths: ldhSettingsOf(s).updateMonths, reminders: ldhSettingsOf(s).reminders })); notify('Apparence du Side Business reprise ici.'); }}>Reprendre l’apparence du Side Business</button>}
+        {bs.ownLook && <button className="wd-btn wd-sp" onClick={() => { setBs(s => ({ ...ldhSettingsOf(s), ...thalieSettings, updateMonths: ldhSettingsOf(s).updateMonths, reminders: ldhSettingsOf(s).reminders })); notify('Apparence de Communication et réseaux reprise ici.'); }}>Reprendre l’apparence de Communication et réseaux</button>}
       </div>
       <div className="wd-card" style={{ padding: '14px 18px' }}>
         <Toggle checked={!!bs.ownLook} onChange={(v) => set({ ownLook: v })} label="Apparence propre à cet espace" hint="Désactivé : le Statut Artiste Auteur garde exactement le style de Thalie (couleurs, polices, fond)." />
@@ -8847,7 +8991,7 @@ function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setB
       {header({ nav: <LdhNav tab={tab} go={goTo} hasUpdate={hasUpdate} /> })}
       <div className="tl-wrap">
         <main className="tl-main2">
-          {tab === 'couverture' && <LdhCouverture ev={ev} done={done} snooze={snooze} onDone={onDone} onLater={onLater} undoDone={undoDone} undoLater={undoLater} go={goTo} sit={sit} bar={bar} hasUpdate={hasUpdate} papiers={papiers} />}
+          {tab === 'couverture' && <LdhCouverture retards={ldhRetards(sit, bar, bs, done)} ev={ev} done={done} snooze={snooze} onDone={onDone} onLater={onLater} undoDone={undoDone} undoLater={undoLater} go={goTo} sit={sit} bar={bar} hasUpdate={hasUpdate} papiers={papiers} />}
           {tab === 'calendrier' && <LdhCalendrier ev={ev} go={goTo} notify={notify} sit={sit} done={done} onDone={onDone} undoDone={undoDone} />}
           {tab === 'pages' && <LdhPages ev={ev} go={goTo} motsCles={motsCles} done={done} />}
           {tab === 'glossaire' && <LdhGlossaire go={goTo} initial={glossQ} />}
@@ -8875,7 +9019,7 @@ function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setB
 // --- Widget « Livre d'heures » pour l'écran Aujourd'hui de Thalie (optionnel, à ajouter soi-même) ---
 // Il n'utilise que les styles des widgets de Thalie et lit les données du livre sans les modifier.
 const ldhRead = (key, initial) => { try { const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : initial; } catch (e) { return initial; } };
-// Les prochaines échéances du Statut Artiste Auteur, lues sans rien modifier, pour la cloche et l'Agenda du Side Business.
+// Les prochaines échéances du Statut Artiste Auteur, lues sans rien modifier, pour la cloche et l'Agenda de Communication et réseaux.
 function statutEvents(bs) {
   try {
     const sit = ldhRead('thalie.livre.situation', LDH_SIT_DEFAUT);
@@ -8887,11 +9031,33 @@ function statutEvents(bs) {
       .map(e => ({ id: e.rule.id + ':' + ldhIso(e.date), key: ldhIso(e.date), title: e.rule.t, msg: e.rule.msg, prio: e.rule.prio, approx: !!e.approx }));
   } catch (e) { return []; }
 }
+// Ce qui est vraiment urgent dans le statut : une démarche urgente sans date, ou dont la date arrive dans les 30 jours.
+// La même liste sert à « Mes alertes », à la cloche et à l'étiquette « urgent » du widget : les trois disent la même chose.
+const statutUrgents = (ev, done, snooze) => ldhCoverItems(ev, done, snooze).filter(r => r.prio === 'urgent');
+// Les alertes du statut : ces urgences, et toute échéance dans les 14 jours. « Plus tard » les fait taire une semaine,
+// sauf dans les trois derniers jours avant la date.
+function statutAlertes(bs) {
+  try {
+    const done = ldhRead('thalie.livre.done', {}), snooze = ldhRead('thalie.livre.snooze', {});
+    const sit = ldhRead('thalie.livre.situation', LDH_SIT_DEFAUT), bar = ldhBaremesOf(ldhRead('thalie.livre.baremes', LDH_BAREMES_DEFAUT));
+    const ev = ldhEvaluate(sit, bar, bs);
+    if (!ev || ev.f.filled === 0) return [];
+    const retards = ldhRetards(sit, bar, bs, done).map(e => ({ id: e.cle, key: ldhIso(e.date), title: e.rule.t, retard: ldhRetardTxt(e.date) }));
+    const urgent = statutUrgents(ev, done, snooze), ids = new Set(urgent.map(r => r.id)), seen = new Set(), today = ldhIso(ldhToday());
+    const dated = statutEvents(bs).filter(e => {
+      const rule = e.id.split(':')[0], n = daysUntil(e.key);
+      if (seen.has(rule) || n > (ids.has(rule) ? 30 : 14)) return false;
+      if (snooze[rule] && snooze[rule] > today && n > 3) return false;
+      seen.add(rule);
+      return true;
+    });
+    return [...retards, ...urgent.filter(r => !seen.has(r.id)).map(r => ({ id: r.id, key: '', title: r.t })), ...dated];
+  } catch (e) { return []; }
+}
 // La situation est-elle remplie ? (sinon l'accueil propose de commencer par là)
 function statutFilledCount(bs) {
   try { return Math.min(LDH_QUESTIONS.length, ldhEvaluate(ldhRead('thalie.livre.situation', LDH_SIT_DEFAUT), ldhBaremesOf(ldhRead('thalie.livre.baremes', LDH_BAREMES_DEFAUT)), bs).f.filled); } catch (e) { return 0; }
 }
-const statutFilled = (bs) => statutFilledCount(bs) > 0;
 // Les réponses qui résument le mieux la situation, pour la carte du Profil.
 function statutChips() {
   const a = (ldhRead('thalie.livre.situation', LDH_SIT_DEFAUT) || {}).answers || {};
@@ -8911,10 +9077,11 @@ function LdhWidget({ size, mobile, openBook, bs }) {
   const seen = new Set();
   const days = ev ? ldhCalendarEvents(ev, done).filter(e => !e.done && e.rule.prio !== 'info' && !seen.has(e.rule.id) && seen.add(e.rule.id)) : [];
   const todo = ev ? ldhCoverItems(ev, done, snooze, new Set(days.slice(0, n).map(e => e.rule.id))) : [];
-  const urgent = new Set([...days.slice(0, n).map(e => e.rule), ...todo].filter(r => r.prio === 'urgent').map(r => r.id)).size;
+  const urgent = ev && ev.f.filled > 0 ? statutUrgents(ev, done, snooze).length : 0;
+  const retards = ev && ev.f.filled > 0 ? ldhRetards(sit, bar, bs, done) : [];
   const when = (d) => { const k = ldhDaysTo(d); return k === 0 ? 'Aujourd’hui' : k === 1 ? 'Demain' : k <= 45 ? `Dans ${k} jours` : `${d.getDate() === 1 ? '1er' : d.getDate()} ${LDH_MOIS[d.getMonth()]}`; };
   return (
-    <WCard title="Statut Artiste Auteur" icon={BookOpen} right={urgent > 0 ? <span className="wd-pill wd-sp wd-rose">{urgent} urgent{urgent > 1 ? 's' : ''}</span> : null}>
+    <WCard title="Statut Artiste Auteur" icon={BookOpen} right={retards.length > 0 ? <span className="wd-pill wd-sp wd-rose">{retards.length} en retard</span> : urgent > 0 ? <span className="wd-pill wd-sp wd-rose">{urgent} urgent{urgent > 1 ? 's' : ''}</span> : null}>
       {!ev || ev.f.filled === 0 ? (
         <>
           <small>Réponds à quelques questions : je te montrerai ensuite tes dates et démarches d’artiste-auteur.</small>
@@ -8922,7 +9089,14 @@ function LdhWidget({ size, mobile, openBook, bs }) {
         </>
       ) : (
         <>
-          {days.length === 0 && todo.length === 0 && <div className="wd-empty">Rien à prévoir pour l’instant.</div>}
+          {days.length === 0 && todo.length === 0 && retards.length === 0 && <div className="wd-empty">Rien à prévoir pour l’instant.</div>}
+          {retards.length > 0 && (
+            <button className="wd-li" onClick={() => openBook('couverture')}>
+              <span className="wd-ic" style={{ background: 'var(--p-rose)' }}><Clock className="w-4 h-4" /></span>
+              <span><b>{retards.length > 1 ? `${retards.length} dates en retard` : retards[0].rule.t}</b><small>{retards.length > 1 ? retards[0].rule.t + '…' : ldhRetardTxt(retards[0].date)}</small></span>
+              <ArrowRight className="w-4 h-4 wd-sp" />
+            </button>
+          )}
           {days.slice(0, n).map(e => (
             <button key={e.rule.id} className="wd-li" onClick={() => openBook('calendrier')}>
               <span className="wd-ic" style={{ background: e.rule.prio === 'urgent' ? 'var(--p-rose)' : 'var(--p-butter)' }}><CalendarDays className="w-4 h-4" /></span>
@@ -9298,7 +9472,7 @@ function App() {
     notify(fromCat ? (items.length === 1 ? 'Ton œuvre du Catalogue est dans ton atelier.' : `${items.length} œuvres du Catalogue ajoutées à ton atelier.`) : items.length === 1 ? 'Ta photo de scénographie est dans ton atelier.' : `${items.length} photos de scénographie ajoutées à ton atelier.`);
   }, []);
   useEffect(() => { importSceno(); }, []);
-  // Les photos envoyées depuis l'atelier 3D arrivent tout de suite dans l'atelier du Side Business.
+  // Les photos envoyées depuis l'atelier 3D arrivent tout de suite dans l'atelier de Communication et réseaux.
   useEffect(() => {
     const onStore = (e) => { if (e.key && e.key.indexOf('sceno.outbox.') === 0 && e.newValue) importSceno(); };
     window.addEventListener('storage', onStore);
@@ -9350,8 +9524,8 @@ function App() {
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
   }, []);
-  const go = (t) => { setSheet(null); if (t === 'visites') { openVisites(); return; } if (t === 'statut') { openBook('calendrier'); return; } if (isProfilTab(t) && !inProfil) setRetour({ space, tab: activeTab, livre: ldhTab }); setActiveTab(t); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* facultatif */ } };
-  // Depuis n'importe quel espace : les notifications et les réglages ramènent au Side Business.
+  const go = (t) => { setSheet(null); if (t === 'visites') { openVisites(); return; } if (t === 'statut') { openBook('calendrier'); return; } if (t === 'statut-todo') { openBook('couverture'); return; } if (isProfilTab(t) && !inProfil) setRetour({ space, tab: activeTab, livre: ldhTab }); setActiveTab(t); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* facultatif */ } };
+  // Depuis n'importe quel espace : les notifications et les réglages ramènent à Communication et réseaux.
   const goBiz = (t) => { if (t === 'visites') { openVisites(); return; } setSpace('thalie'); go(t); };
   const [callToOpen, setCallToOpen] = useState('');
   const callDates = React.useMemo(() => callEvents(openCallsList), [openCallsList]);
@@ -9368,8 +9542,24 @@ function App() {
   useEffect(() => { if (rdvUser) relireRdv(true); }, [rdvUser && rdvUser.uid, inSiteWeb]);
   useEffect(() => { const h = () => relireRdv(false); window.addEventListener('focus', h); return () => window.removeEventListener('focus', h); }, []);
   const openVisites = () => { try { sessionStorage.setItem('siteweb.onglet', 'studio'); } catch (e) { /* facultatif */ } setSheet(null); pickSpace('siteweb'); };
-  const statut = React.useMemo(() => statutEvents(bookSettings), [space, rawBookSettings, activeTab, sheet]);
-  const notifs = buildNotifications({ postsList, contactsList, openCallsList, backup, statut, visites });
+  // Relu dès qu'une réponse, un « Fait », un « Plus tard », un barème ou une vente change, et quand la date change.
+  const statutCle = ['livre.situation', 'livre.done', 'livre.snooze', 'livre.baremes', 'catalogue'].map(k => lsGet('thalie.' + k) || '').join('|') + toIso(new Date());
+  const statut = React.useMemo(() => statutEvents(bookSettings), [rawBookSettings, statutCle]);
+  const statutUrg = React.useMemo(() => statutAlertes(bookSettings), [rawBookSettings, statutCle]);
+  useEffect(() => {
+    const h = (e) => notify(e.detail > 1 ? `${e.detail} photos du Catalogue sont arrivées sur cet appareil.` : 'Une photo du Catalogue est arrivée sur cet appareil.');
+    window.addEventListener('thalie-photos', h);
+    return () => window.removeEventListener('thalie-photos', h);
+  }, []);
+  // Les alertes suivent l'heure, même si Thalie reste ouverte longtemps.
+  const [, setTic] = useState(0);
+  useEffect(() => {
+    const h = () => { if (!document.hidden) setTic(x => x + 1); };
+    const id = setInterval(h, 60000);
+    document.addEventListener('visibilitychange', h);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', h); };
+  }, []);
+  const notifs = buildNotifications({ postsList, contactsList, openCallsList, backup, statut: statutUrg, visites });
   const resetWidgets = () => {
     setHomeLayout(HOME_WIDGETS.map(x => x.slice()));
     notify('Widgets de l’accueil remis à zéro');
@@ -9412,26 +9602,18 @@ function App() {
       onNotif={() => setSheet(sheet === 'notif' ? null : 'notif')} hasNotif={notifs.total > 0}
       onSettings={() => goBiz('profile')} settingsOn={inProfil} backupDue={backup.due} images={images} profile={profile} />
   );
-  // Accueil : trois actions rapides par espace (la Scénographie 3D n'en a pas) et les chiffres de la fiche profil.
+  // Accueil : les actions rapides choisies pour chaque espace (un espace absent d'ici n'en a pas) et les chiffres de la fiche profil.
   const inCat = (sel) => () => openFrame('catalogue', (doc) => { const h = doc.querySelector('#nav-home button'); if (h) h.click(); const b = sel(doc); if (b) b.click(); });
   const homeActions = !inHome ? {} : {
     thalie: [
       [Camera, 'Déposer une photo', () => setSheet('deposit')],
-      [PenLine, 'Préparer un post', () => goBiz('studio')],
-      [CalendarDays, 'Voir mon agenda', () => goBiz('agenda')]
+      [PenLine, 'Préparer un post', () => goBiz('studio')]
     ],
     livre: [
-      statutFilled(bookSettings) ? [CalendarDays, 'Voir mon année', () => openBook('calendrier')] : [UserRound, 'Remplir ma situation', () => openBook('situation')],
-      [Paperclip, 'Ajouter un papier', () => { setStartPapier(true); openBook('papiers'); }],
-      [Library, 'Chercher une fiche', () => openBook('pages')]
+      [Paperclip, 'Ajouter un papier', () => { setStartPapier(true); openBook('papiers'); }]
     ],
     catalogue: [
-      [Plus, 'Ajouter une toile', inCat((doc) => doc.querySelector('[data-q="toile"]'))],
-      [EuroIcon, 'Vendre un goodie', inCat((doc) => doc.querySelector('[data-q="vente"]'))],
       [Receipt, 'Noter une dépense', inCat((doc) => Array.from(doc.querySelectorAll('#nav-tools button')).find(b => /Dépenses/.test(b.textContent)))]
-    ],
-    portfolio: [
-      ...[['appel', Landmark, 'Pour un appel à projet'], ['galerie', ImageIcon, 'Pour une galerie'], ['collectionneur', EuroIcon, 'Pour un collectionneur']].map(([k, I, t]) => [I, t, () => openFrame('portfolio', (doc) => doc.defaultView.nouveauPortfolio(k))])
     ]
   };
   const homeStats = !inHome ? [] : (() => {
@@ -9509,7 +9691,7 @@ function App() {
         <LivreHeures tab={ldhTab} go={ldhGo} header={header} bs={bookSettings} setBs={setBookSettings} thalieSettings={settings} bgImage={ldhBg} setBgImage={setLdhBg} notify={notify} onWin={addWin} startAdd={startPapier} onStartAdd={() => setStartPapier(false)} />
       ) : (<>
       {header({ nav: inProfil ? null : (
-        <nav className="tl-nav2" aria-label="Navigation du Side Business">
+        <nav className="tl-nav2" aria-label="Navigation de Communication et réseaux">
           {NAVS.map(([id, label, Icon]) => (
             <button key={id} className={`tl-np ${tab === id || (id === 'contacts' && isReseauTab(tab)) ? 'on' : ''}`} onClick={() => go(id)} aria-current={tab === id ? 'page' : undefined} title={label}>
               <Icon className="w-4 h-4" /><span className="lbl">{label}</span>

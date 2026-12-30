@@ -1,5 +1,5 @@
 // THALIE Studio : service worker (ouverture hors connexion)
-const CACHE = 'thalie-v44';
+const CACHE = 'thalie-v46';
 const SHELL = ['./', './index.html', './scenographie.html', './catalogue.html', './portfolio.html', './portfolio-pdf.js', './siteweb.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png', './logo-thalie.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

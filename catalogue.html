@@ -2190,7 +2190,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
     Array.prototype.forEach.call(elViewOeuvres.querySelectorAll('[data-oimg] img'), function(im){
       var box = im.parentNode;
       dbDo('readonly', function(s){ return s.get('img:' + box.dataset.oimg); }).then(function(b){
-        if(b) im.src = URL.createObjectURL(b); else box.innerHTML = '<span class="hint">Image introuvable</span>';
+        if(b) im.src = URL.createObjectURL(b); else box.innerHTML = '<span class="hint">Cette photo n’est pas encore sur cet appareil. Elle arrive dès que Thalie est ouverte sur l’appareil où tu l’as ajoutée.</span>';
       }).catch(function(){});
     });
   }
@@ -2282,7 +2282,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
 
   /* ---------------- photos de tickets (IndexedDB) ---------------- */
   /* ---------------- liens avec Thalie ----------------
-     Les photos de l'Atelier (Side Business) sont dans la base de fichiers de Thalie : on peut en reprendre une
+     Les photos de l'Atelier (Communication et réseaux) sont dans la base de fichiers de Thalie : on peut en reprendre une
      pour une œuvre, et envoyer la photo d'une œuvre dans l'Atelier pour préparer un post. */
   function thMedia(){ try{ var l = JSON.parse(localStorage.getItem(TH.pre + 'thalie.media') || '[]'); return (Array.isArray(l) ? l : []).filter(function(m){ return m && m.type === 'image' && m.fileId; }); }catch(e){ return []; } }
   function thFiles(mode, fn){
@@ -2302,7 +2302,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
     function close(){ urls.forEach(function(u){ URL.revokeObjectURL(u); }); ov.remove(); }
     ov.addEventListener('click', function(e){ if(e.target === ov || e.target.hasAttribute('data-x')) close(); });
     var g = ov.querySelector('.th-grid');
-    if(!L.length){ g.innerHTML = '<p class="hint">Aucune photo dans ton Atelier pour l\'instant. Ajoute-en depuis le Side Business (bouton « Déposer »).</p>'; return; }
+    if(!L.length){ g.innerHTML = '<p class="hint">Aucune photo dans ton Atelier pour l\'instant. Ajoute-en depuis Communication et réseaux (bouton « Déposer »).</p>'; return; }
     L.forEach(function(m){
       var b = document.createElement('button'), im = document.createElement('img'), s = document.createElement('span');
       s.textContent = m.title || 'Sans titre'; im.alt = ''; b.appendChild(im); b.appendChild(s); g.appendChild(b);
@@ -2329,7 +2329,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
         out.push({ fileId: id, title: o.nom || 'Œuvre du Catalogue', notes: bits.join(' · ') + (o.description ? '\n' + o.description : ''), tags: ['catalogue'], mime: b.type || 'image/jpeg', addedAt: todayISO() });
         localStorage.setItem(box, JSON.stringify(out));
         o.thSent = true; saveState(); renderOeuvres();
-        alert('« ' + (o.nom || 'Cette œuvre') + ' » est dans ton Atelier : tu la retrouveras dans le Side Business.');
+        alert('« ' + (o.nom || 'Cette œuvre') + ' » est dans ton Atelier : tu la retrouveras dans Communication et réseaux.');
       });
     }).catch(function(){ alert('L\'envoi dans l\'Atelier n\'a pas abouti (stockage plein ?).'); });
   }
@@ -2495,7 +2495,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
     }
     else if(t.dataset.view){
       dbDo('readonly', function(s){ return s.get(t.dataset.view); }).then(function(b){
-        if(!b) return alert('Photo introuvable sur cet appareil.');
+        if(!b) return alert('Cette photo n’est pas encore sur cet appareil. Ouvre Thalie sur l’appareil où tu l’as ajoutée : elle suivra.');
         var ov = document.createElement('div'); ov.className = 'lightbox'; ov.innerHTML = '<img>';
         ov.firstChild.src = URL.createObjectURL(b); ov.addEventListener('click', function(){ ov.remove(); });
         document.body.appendChild(ov);
@@ -2725,12 +2725,26 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
   function fillImg(im, id){
     if(thumbCache[id]){ im.src = thumbCache[id]; return; }
     dbDo('readonly', function(s){ return s.get(imgKey(id)); }).then(function(b){
-      if(b){ thumbCache[id] = URL.createObjectURL(b); im.src = thumbCache[id]; } else { im.remove(); }
+      if(b){ thumbCache[id] = URL.createObjectURL(b); im.src = thumbCache[id]; im.style.display = ''; } else { im.style.display = 'none'; }
     }).catch(function(){});
   }
   function loadThumbs(root){ Array.prototype.forEach.call((root || document).querySelectorAll('img[data-th]:not([data-ld])'), function(im){ im.setAttribute('data-ld', '1'); fillImg(im, im.dataset.th); }); }
   /* toute vignette ajoutée à la page se remplit toute seule */
   new MutationObserver(function(){ loadThumbs(document); }).observe(document.body, { childList:true, subtree:true });
+  /* Une photo arrive d'un autre appareil pendant que le Catalogue est ouvert : on l'affiche sans toucher à la saisie. */
+  window.addEventListener('message', function(e){
+    if(e.origin !== location.origin || !e.data || e.data.thalie !== 'photos-recues') return;
+    e.data.cles.forEach(function(k){
+      if(k.indexOf('img:') !== 0) return;
+      var id = k.slice(4);
+      if(thumbCache[id]){ URL.revokeObjectURL(thumbCache[id]); delete thumbCache[id]; }
+      Array.prototype.forEach.call(document.querySelectorAll('img[data-th]'), function(im){ if(im.dataset.th === id) fillImg(im, id); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-oimg]'), function(box){
+        if(box.dataset.oimg !== id) return;
+        dbDo('readonly', function(s){ return s.get(k); }).then(function(b){ if(b){ box.innerHTML = '<img alt="">'; box.firstChild.src = URL.createObjectURL(b); } }).catch(function(){});
+      });
+    });
+  });
   function thumbHTML(obj, emoji){ return '<span class="thumb">' + (obj && obj.image ? '<img alt="" data-th="' + obj.id + '">' : (emoji || '◌')) + '</span>'; }
   /* Une case photo : un toucher pour photographier ou choisir une image. */
   function photoBoxHTML(kind, obj){

@@ -362,14 +362,16 @@ const CAT=((lire('catalogue')||{}).oeuvres||[]).filter(o=>o&&o.id),PH=new Map();
 const enBlob=(c,q)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
 function reduire(im,s,z){z=z||[0,0,im.width,im.height];const k=Math.min(1,s/Math.max(z[2],z[3])),c=document.createElement('canvas');c.width=Math.round(z[2]*k);c.height=Math.round(z[3]*k);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.imageSmoothingQuality='high';g.drawImage(im,...z,0,0,c.width,c.height);return c}
 async function charger(o){if(PH.has(o.id))return PH.get(o.id);let r=null;try{const b=o.image&&await photoCat(o.id);if(b){const im=await createImageBitmap(b),g=reduire(im,1600),p=reduire(im,800);
-  r={g:await enBlob(g,.82),p:await enBlob(p,.78),l:g.width,h:g.height,pl:p.width};
+  r={g:await enBlob(g,.82),p:await enBlob(p,.78),l:g.width,h:g.height,pl:p.width};const cp=/^copie-(\d+)/.exec(b.name||''),t0=cp?+cp[1]:b.size,av=S.photos[o.id];
   if(Math.max(im.width,im.height)>=2000){const w=Math.round(im.width*.42),h=Math.min(im.height,Math.round(w*.66)),d=reduire(im,1200,[Math.round((im.width-w)*.5),Math.round((im.height-h)*.42),w,h]);r.d=await enBlob(d,.8);r.dt=[d.width,d.height]}
   r.url=URL.createObjectURL(r.g);r.purl=URL.createObjectURL(r.p);r.durl=r.d&&URL.createObjectURL(r.d);im.close();
-  S.photos[o.id]={w:r.l,h:r.h,p:r.pl,t:b.size,...(r.dt?{d:r.dt}:{})}}}catch(e){r=null}PH.set(o.id,r);return r}
+  /* copie reçue d'un autre appareil : on la montre, mais les images déjà publiées depuis l'original restent en place */
+  if(cp&&av&&av.t===t0)r.copie=true;
+  else S.photos[o.id]={w:r.l,h:r.h,p:r.pl,t:t0,...(r.dt?{d:r.dt}:{}),...(av&&(av.neuf||av.t!==t0)?{neuf:1}:{})}}}catch(e){r=null}PH.set(o.id,r);return r}
 /* photos des pages « À propos », « Contact » et « Visites du studio » : gardées sur cet appareil, puis dans le dépôt du site */
 const NOMP={apropos:'À propos',contact:'Contact',studio:'Visites du studio'},PP=new Map();
 const range=(mode,f)=>new Promise((ok,ko)=>{const r=indexedDB.open('atelier-tickets',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onerror=()=>ko(r.error);r.onsuccess=()=>{const d=r.result,t=d.transaction('p',mode),q=f(t.objectStore('p'));t.oncomplete=()=>{d.close();ok(q.result)};t.onabort=t.onerror=()=>{d.close();ko(t.error)}}});
-async function poserPhoto(k,b){const im=await createImageBitmap(b),g=reduire(im,1600),p=reduire(im,800),r={g:await enBlob(g,.82),p:await enBlob(p,.78)};im.close();r.url=URL.createObjectURL(r.g);r.purl=URL.createObjectURL(r.p);PP.set(k,r);return{w:g.width,h:g.height,p:p.width}}
+async function poserPhoto(k,b){const im=await createImageBitmap(b),g=reduire(im,1600),p=reduire(im,800),r={g:await enBlob(g,.82),p:await enBlob(p,.78)};im.close();r.url=URL.createObjectURL(r.g);r.purl=URL.createObjectURL(r.p);if(/^copie-/.test(b.name||''))r.copie=true;PP.set(k,r);return{w:g.width,h:g.height,p:p.width}}
 async function chargerPages(){for(const k in NOMP)if(S.pages[k]&&!PP.has(k))try{const b=await range('readonly',s=>s.get('site:'+k));if(b)await poserPhoto(k,b)}catch(e){/* photo d'un autre appareil */}}
 async function choisirPhoto(k,f){if(!f)return;try{const x=await poserPhoto(k,f);await range('readwrite',s=>s.put(PP.get(k).g,'site:'+k));S.pages[k]={alt:'',altEn:'',...S.pages[k],...x,t:Date.now()};garder();tout();voirPage(k)}catch(e){PP.delete(k);dire('Cette photo ne peut pas être lue ici. Essaie avec une image JPEG ou PNG.')}}
 
@@ -419,9 +421,11 @@ async function shaGit(u){const t=oct('blob '+u.length+'\0'),a=new Uint8Array(t.l
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
 async function tousFichiers(){const M=modele(),F=new Map(Object.entries(fabriquer(M)).map(([k,v])=>[k,oct(v)])),absents=[];
  for(const k of STYLES[M.style].f)F.set(`polices/${k}.woff2`,Uint8Array.from(atob(POLICES[k]),c=>c.charCodeAt(0)));
- for(const o of enligne()){const p=await charger(o),n='images/'+S.slugs[o.id];if(!p){absents.push([o,n+'.jpg',n+'-p.jpg',...(S.photos[o.id].d?[n+'-d.jpg']:[])]);continue}for(const[b,s]of[[p.g,''],[p.p,'-p'],[p.d,'-d']])if(b)F.set(n+s+'.jpg',new Uint8Array(await b.arrayBuffer()))}
- for(const k in M.pages){const p=PP.get(k),n='images/page-'+k;if(!p){absents.push([{nom:'page '+NOMP[k]},n+'.jpg',n+'-p.jpg']);continue}F.set(n+'.jpg',new Uint8Array(await p.g.arrayBuffer()));F.set(n+'-p.jpg',new Uint8Array(await p.p.arrayBuffer()))}
+ for(const o of enligne()){const p=await charger(o),n='images/'+S.slugs[o.id];const f=S.photos[o.id];if(!p||(p.copie&&!f.neuf)){absents.push([o,p,n+'.jpg',n+'-p.jpg',...(f.d?[n+'-d.jpg']:[])]);continue}for(const[b,s]of[[p.g,''],[p.p,'-p'],[p.d,'-d']])if(b)F.set(n+s+'.jpg',new Uint8Array(await b.arrayBuffer()))}
+ for(const k in M.pages){const p=PP.get(k),n='images/page-'+k;if(!p||p.copie){absents.push([{nom:'page '+NOMP[k]},p,n+'.jpg',n+'-p.jpg']);continue}F.set(n+'.jpg',new Uint8Array(await p.g.arrayBuffer()));F.set(n+'-p.jpg',new Uint8Array(await p.p.arrayBuffer()))}
  return{F,absents}}
+/* image jamais publiée, dont seule la copie est ici : elle suffit pour le site */
+async function poserCopie(F,c,l){for(const p of l)F.set(p,new Uint8Array(await(/-p\.jpg$/.test(p)?c.p:c.g).arrayBuffer()))}
 let occupe=false;
 async function publier(){if(occupe)return;if(!enligne().length)return dire('Choisis d’abord au moins une œuvre à montrer.');if(!jeton()||!depotOk()){onglet='reglages';tout();return dire('Il reste à relier GitHub : suis les étapes ci-dessous.')}
  occupe=true;const pas=t=>{$('publier').textContent=t;$('publier').disabled=true};pas('Préparation…');
@@ -429,14 +433,14 @@ async function publier(){if(occupe)return;if(!enligne().length)return dire('Choi
   try{ref=await tete()}catch(e){if(e.code!==409&&e.code!==404)throw e;/* dépôt tout neuf, encore vide */await gh('PUT','/contents/README.md',{message:'Création du site',content:b64(oct('Site publié depuis Thalie. Ne modifie pas ces fichiers à la main : ils sont remplacés à chaque publication.\n')),branch:br});ref=await tete()}
   const com=await gh('GET','/git/commits/'+ref.object.sha),arbre=await gh('GET','/git/trees/'+com.tree.sha+'?recursive=1'),la=new Map(arbre.tree.filter(x=>x.type==='blob').map(x=>[x.path,x.sha]));
   const{F,absents}=await tousFichiers(),gardes=new Set(F.keys());
-  for(const[o,...l]of absents){if(!l.every(p=>la.has(p)))throw Error(`La photo de « ${o.nom} » n’est pas sur cet appareil. Publie depuis l’appareil où tu l’as ajoutée.`);l.forEach(p=>gardes.add(p))}
+  for(const[o,cp,...l]of absents){if(!l.every(p=>la.has(p))){if(cp){await poserCopie(F,cp,l);l.forEach(p=>gardes.add(p));continue}throw Error(`La photo de « ${o.nom} » n’est pas sur cet appareil. Publie depuis l’appareil où tu l’as ajoutée.`)}l.forEach(p=>gardes.add(p))}
   /* thalie.json : la liste des fichiers que Thalie a créés, pour ne jamais effacer autre chose (CNAME, README…) */
   gardes.add('thalie.json');F.set('thalie.json',oct(JSON.stringify([...gardes].sort())));
   const T=[],bin=[];for(const[p,u]of F){if(la.get(p)===await shaGit(u))continue;/\.(jpg|woff2)$/.test(p)?bin.push([p,u]):T.push({path:p,mode:'100644',type:'blob',content:new TextDecoder().decode(u)})}
   let i=0;for(const[p,u]of bin){pas(`Envoi des images ${++i}/${bin.length}…`);const b=await gh('POST','/git/blobs',{content:b64(u),encoding:'base64'});T.push({path:p,mode:'100644',type:'blob',sha:b.sha})}
   if(la.has('thalie.json')){const v=await gh('GET','/git/blobs/'+la.get('thalie.json'));let a=[];try{a=JSON.parse(atob(v.content.replace(/\s/g,'')))}catch(e){}for(const p of Array.isArray(a)?a:[])if(la.has(p)&&!gardes.has(p))T.push({path:p,mode:'100644',type:'blob',sha:null})}
   if(T.length){pas('Mise en ligne…');const t=await gh('POST','/git/trees',{base_tree:com.tree.sha,tree:T}),c=await gh('POST','/git/commits',{message:'Publication depuis Thalie',tree:t.sha,parents:[ref.object.sha]});await gh('PATCH','/git/refs/heads/'+br,{sha:c.sha})}
-  S.publie={at:Date.now(),sig,adresse:R.homepage||''};garder();dire(T.length?'C’est envoyé. Le site se met à jour en une à deux minutes.':'Le site était déjà à jour.')}
+  for(const o of enligne())delete S.photos[o.id].neuf;S.publie={at:Date.now(),sig,adresse:R.homepage||''};garder();dire(T.length?'C’est envoyé. Le site se met à jour en une à deux minutes.':'Le site était déjà à jour.')}
  catch(e){dire(e.message||'La publication n’a pas marché.')}
  occupe=false;$('publier').textContent='Publier';maj();if(onglet==='reglages')tout()}
 /* zip sans compression, pour déposer le site à la main */
@@ -444,7 +448,7 @@ const CRC=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=
 function zip(F){const P=[],C=[];let o=0;for(const[n,u]of F){const N=oct(n),h=(sig,x)=>{const v=new DataView(new ArrayBuffer(x?46:30));let i=0;const s=a=>{v.setUint16(i,a,true);i+=2},l=a=>{v.setUint32(i,a,true);i+=4};l(sig);if(x)s(20);s(20);s(2048);s(0);s(0);s(0x21);l(CRC(u));l(u.length);l(u.length);s(N.length);s(0);if(x){s(0);s(0);s(0);l(0);l(o)}return new Uint8Array(v.buffer)};
   C.push(h(0x02014b50,1),N);const a=h(0x04034b50);P.push(a,N,u);o+=a.length+N.length+u.length}
  const t=C.reduce((s,x)=>s+x.length,0),v=new DataView(new ArrayBuffer(22));v.setUint32(0,0x06054b50,true);v.setUint16(8,F.size,true);v.setUint16(10,F.size,true);v.setUint32(12,t,true);v.setUint32(16,o,true);return new Blob([...P,...C,new Uint8Array(v.buffer)],{type:'application/zip'})}
-async function telecharger(){if(!enligne().length)return dire('Choisis d’abord au moins une œuvre à montrer.');const{F,absents}=await tousFichiers();if(absents.length)return dire(`La photo de « ${absents[0][0].nom} » n’est pas sur cet appareil.`);const a=document.createElement('a');a.href=URL.createObjectURL(zip(F));a.download='site-'+slug(S.nom)+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+async function telecharger(){if(!enligne().length)return dire('Choisis d’abord au moins une œuvre à montrer.');const{F,absents}=await tousFichiers();for(const[o,cp,...l]of absents){if(!cp)return dire(`La photo de « ${o.nom} » n’est pas sur cet appareil.`);await poserCopie(F,cp,l)}const a=document.createElement('a');a.href=URL.createObjectURL(zip(F));a.download='site-'+slug(S.nom)+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
 
 /* ---- visites ---- */
 let jours=30,VIS=null,visErr='';const jourA=t=>Math.floor((t+36e5)/864e5),dateDe=j=>new Date(j*864e5+12*36e5),fr=(j,o)=>dateDe(j).toLocaleDateString('fr-FR',{timeZone:'UTC',...o});
@@ -592,6 +596,8 @@ document.addEventListener('pointerover',mb);document.addEventListener('focusin',
 if(onglet==='studio')VUE.k='studio';tout();if(onglet==='visites')lireVisites();if(onglet==='news')lireAbonnes();if(S.studio.on||onglet==='studio')lireStudio();if(S.studio.on||S.news)reglerPlusTard();
 (async()=>{await chargerPages();let t=Date.now();for(const o of CAT){await charger(o);if(NEUF&&o.type!=='print'&&montrable(o))S.vis[o.id]=true;if(Date.now()-t>900&&document.activeElement===document.body){t=Date.now();tout()}}
  garder();const a=document.activeElement;if(a&&a.dataset&&a.dataset.k){maj();apercu()}else tout()})();
+/* photos arrivées d'un autre appareil pendant que Site web est ouvert */
+addEventListener('message',async e=>{if(e.origin!==location.origin||!e.data||e.data.thalie!=='photos-recues'||occupe)return;for(const k of e.data.cles){if(k.startsWith('site:'))PP.delete(k.slice(5));const o=k.startsWith('img:')&&CAT.find(x=>x.id===k.slice(4));if(o){PH.delete(o.id);await charger(o)}}await chargerPages();const a=document.activeElement;if(a&&a.dataset&&a.dataset.k){maj();apercu()}else tout()});
 
 </script>
 </body>

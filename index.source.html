@@ -866,7 +866,7 @@ const PLATFORM_ICONS = { instagram: Instagram, linkedin: Briefcase, gmail: Mail 
 const TYPE_ICON_C = { image: ImageIcon, video: Video, text: PenLine };
 
 // --- Cloche : retards, échéances, rappels ---
-function buildNotifications({ postsList, contactsList, openCallsList, backup, statut = [], visites = [] }) {
+function buildNotifications({ postsList, contactsList, openCallsList, backup, statut = [], visites = [], evts = [] }) {
   const today = toIso(new Date());
   // « n » : jours restants, pour montrer le plus pressé en premier.
   const late = [], due = [], remind = [];
@@ -895,6 +895,11 @@ function buildNotifications({ postsList, contactsList, openCallsList, backup, st
   visites.filter(v => !v.done && (!v.vu || daysUntil(v.key) <= 1)).forEach(v => {
     const n = daysUntil(v.key);
     due.push({ id: 'v' + v.id, n: v.vu ? n : -1, tab: 'visites', Icon: CalendarDays, title: `${v.vu ? 'Visite' : 'Nouvelle visite'} du studio : ${v.nom}`, sub: `${n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : fmtLong(v.key)} à ${v.time}, ${v.min} minutes` });
+  });
+  evtAVenir(evts).forEach(({ e, key }) => {
+    const n = daysUntil(key);
+    if (n > (e.avant || 0)) return;
+    (n < 0 ? late : due).push({ id: 'e' + e.id, n, tab: 'evt:' + e.id, Icon: Bell, title: e.titre, sub: n < 0 ? `Mon événement · prévu le ${frDate(key)}` : `Mon événement · ${n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} jours, le ${fmtLong(key)}`}${e.heure ? ' à ' + e.heure : ''}` });
   });
   late.sort((a, b) => a.n - b.n);
   due.sort((a, b) => a.n - b.n);
@@ -1090,7 +1095,7 @@ function buildWidgets(c) {
       }
     },
     agenda: {
-      t: 'Calendrier du mois', d: 'Tes publications et tes dates de statut.', Icon: CalendarDays, sizes: [1, 2],
+      t: 'Calendrier du mois', d: 'Tes publications, tes événements et tes dates de statut.', Icon: CalendarDays, sizes: [1, 2],
       render: () => {
         const now = new Date();
         const y = now.getFullYear(), m = now.getMonth();
@@ -1101,7 +1106,7 @@ function buildWidgets(c) {
         for (let i = 0; i < offset; i++) cells.push(<span key={'o' + i} className="o" />);
         for (let d = 1; d <= dim; d++) {
           const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          cells.push(<span key={key} className={key === toIso(now) ? 't' : has.has(key) ? 'y' : ''}>{d}</span>);
+          cells.push(<span key={key} className={key === toIso(now) ? 't' : has.has(key) || evtDuJour(c.evts, key).length > 0 ? 'y' : ''}>{d}</span>);
         }
         return (
           <WCard title={`${MONTHS[m].charAt(0).toUpperCase() + MONTHS[m].slice(1)} ${y}`} icon={CalendarDays}>
@@ -1400,6 +1405,80 @@ function DepositSheet({ open, onClose, onAdd, notify }) {
             <button type="submit" className="wd-btn wd-dark wd-wide">Enregistrer dans l’atelier</button>
           </form>
         )}
+      </div>
+    </>
+  );
+}
+
+// --- Mes événements : ajouter, modifier, cocher, supprimer ---
+function EvtSheet({ cible, evts, setEvts, onClose, notify }) {
+  const src = cible && cible.id ? evtVifs(evts).find(e => e.id === cible.id) : null;
+  const [f, setF] = useState(null);
+  const [sur, setSur] = useState(false);
+  useEffect(() => {
+    setSur(false);
+    setF(!cible ? null : src ? { titre: src.titre, date: src.date, heure: src.heure || '', rep: src.rep || '', avant: src.avant || 0, note: src.note || '' } : { titre: '', date: cible.date || '', heure: '', rep: '', avant: 7, note: '' });
+  }, [cible]);
+  if (!cible || !f || (cible.id && !src)) return null;
+  const set = (k) => (e) => { const v = e.target.value; setF(x => ({ ...x, [k]: v })); };
+  const bonneDate = isIsoDate(f.date) && f.date >= '2000' && f.date < '2200';
+  const changer = (fn) => setEvts(l => l.map(e => (e.id === src.id ? { ...fn(e), maj: Date.now() } : e)));
+  const futur = () => {
+    const e = { ...(src || {}), ...f, avant: Number(f.avant) };
+    return src && src.date === f.date && (src.rep || '') === f.rep ? e : evtDepart(e);
+  };
+  const submit = (ev) => {
+    ev.preventDefault();
+    const titre = f.titre.trim();
+    if (!titre || !bonneDate) { notify(!titre ? 'Écris un titre pour ton événement.' : 'Choisis une date pour ton événement.'); return; }
+    const e = { ...futur(), titre, note: f.note.trim() };
+    if (src) changer(() => e);
+    else setEvts(l => [...l, { ...e, id: 'ev' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), maj: Date.now() }]);
+    onClose();
+    notify(src ? 'Événement modifié.' : 'Événement ajouté à ton agenda.');
+  };
+  const cocher = () => { changer(evtFait); onClose(); notify(src.rep ? `C’est noté. Prochaine fois : le ${frDate(evtCourant(evtFait(src)))}.` : 'C’est noté, l’événement est fait.'); };
+  const supprimer = () => { setEvts(l => l.map(e => (e.id === src.id ? { id: e.id, supprime: true, maj: Date.now() } : e))); onClose(); notify('Événement supprimé.'); };
+  const courant = src ? evtCourant(src) : '';
+  const quand = (() => {
+    if (!bonneDate) return 'Choisis une date pour savoir quand Thalie te préviendra.';
+    const c = evtCourant(futur());
+    if (!c) return src && src.coche ? 'Cet événement est fait.' : 'Cette date est passée : Thalie ne te préviendra pas.';
+    const d = new Date(c + 'T12:00:00');
+    d.setDate(d.getDate() - Number(f.avant));
+    const debut = toIso(d);
+    return `${f.rep ? `Prochaine date : le ${frDate(c)}. ` : ''}${debut <= toIso(new Date()) ? 'Il est dans « Mes alertes » dès maintenant' : `Il apparaîtra dans « Mes alertes » à partir du ${frDate(debut)}`}, et y restera jusqu’à ce que tu le marques comme fait.`;
+  })();
+  return (
+    <>
+      <div className="tl-scrim" onClick={onClose} />
+      <div className="tl-sheet" role="dialog" aria-label={src ? 'Mon événement' : 'Ajouter un événement'}>
+        <div className="tl-handle" />
+        <div className="wd-row"><h3 className="wd-h2">{src ? 'Mon événement' : 'Ajouter un événement'}</h3><button className="wd-ib wd-sp" onClick={onClose} aria-label="Fermer"><XIcon className="w-4 h-4" /></button></div>
+        {src && (courant || src.coche) && (
+          <div className="ev-etat">
+            <span>{courant ? <><b>{dueText(courant)}</b><small>{frDate(courant)}</small></> : <b>Fait</b>}</span>
+            {src.coche && (!courant || daysUntil(courant) > (src.avant || 0)) && <button type="button" className="wd-btn" onClick={() => changer(evtRefaire)}><RotateCcw className="w-3.5 h-3.5" />Annuler « Fait »</button>}
+            {courant && <button type="button" className="wd-btn wd-coralbtn" onClick={cocher}><Check className="w-3.5 h-3.5" />Fait</button>}
+          </div>
+        )}
+        <form onSubmit={submit} className="wd-form ev-form">
+          <label>Titre<input type="text" value={f.titre} onChange={set('titre')} placeholder="Ce que tu dois faire ou retenir" maxLength={160} className="wd-field" /></label>
+          <div className="wd-two">
+            <label>Date<input type="date" value={f.date} onChange={set('date')} className="wd-field" /></label>
+            <label>Heure (facultatif)<input type="time" value={f.heure} onChange={set('heure')} className="wd-field" /></label>
+          </div>
+          <div className="wd-two">
+            <label>Répétition<select value={f.rep} onChange={set('rep')} className="wd-field"><option value="">Une seule fois</option><option value="an">Chaque année</option></select></label>
+            <label>Me prévenir<select value={f.avant} onChange={set('avant')} className="wd-field">{EVT_AVANT.map(([n, t]) => <option key={n} value={n}>{t}</option>)}</select></label>
+          </div>
+          <label>Note (facultatif)<textarea value={f.note} onChange={set('note')} placeholder="Un détail, un lien, une personne à contacter…" maxLength={2000} className="wd-field" style={{ minHeight: 72 }} /></label>
+          <p className="ev-quand" role="status"><Bell className="w-4 h-4" /><span>{quand}</span></p>
+          <button type="submit" className="wd-btn wd-dark wd-wide">{src ? 'Enregistrer' : 'Ajouter à l’agenda'}</button>
+          {src && (sur ? (
+            <div className="ev-sup"><span>{src.rep ? 'Supprimer pour toutes les années ?' : 'Supprimer cet événement ?'}</span><button type="button" className="wd-btn" onClick={supprimer}>Oui, supprimer</button><button type="button" className="wd-btn" onClick={() => setSur(false)}>Non</button></div>
+          ) : <div className="ev-sup"><button type="button" className="wd-link" onClick={() => setSur(true)}>Supprimer l’événement</button></div>)}
+        </form>
       </div>
     </>
   );
@@ -2854,6 +2933,40 @@ const visiteEvents = (list) => (Array.isArray(list) ? list : []).map(r => {
   const t = new Date(r.debut * 6e5), o = { timeZone: 'Europe/Paris' };
   return { id: r.id, key: t.toLocaleDateString('sv-SE', o), time: t.toLocaleTimeString('fr-FR', { ...o, hour: '2-digit', minute: '2-digit' }), min: r.n * 10, nom: r.nom, vu: r.vu, done: (r.debut + r.n) * 6e5 < Date.now() };
 }).sort((a, b) => `${a.key}${a.time}`.localeCompare(`${b.key}${b.time}`));
+// --- Mes événements : ajoutés à la main dans l'Agenda ---
+// { id, titre, date, heure, rep: '' | 'an', avant: jours, note, fait: dernière date cochée, maj }. Un événement supprimé
+// laisse { id, supprime, maj }, pour qu'un autre appareil ne le fasse pas revenir.
+const EVT_AVANT = [[0, 'Le jour même'], [1, 'La veille'], [7, 'Une semaine avant'], [14, 'Deux semaines avant'], [30, 'Un mois avant']];
+// La date de l'année n + k. Un 29 février devient le 28 les autres années.
+const evtJour = (e, k) => {
+  const [y, m, d] = e.date.split('-').map(Number);
+  return `${y + k}-${String(m).padStart(2, '0')}-${String(Math.min(d, new Date(y + k, m, 0).getDate())).padStart(2, '0')}`;
+};
+// La date qui compte maintenant : la première qui n'est pas cochée (vide si tout est fait).
+const evtCourant = (e) => {
+  if (!e.rep) return e.fait && e.fait >= e.date ? '' : e.date;
+  let k = 0;
+  while (e.fait && k < 300 && evtJour(e, k) <= e.fait) k++;
+  return evtJour(e, k);
+};
+// Dernière date passée (ou du jour si « compris »).
+const evtPassee = (e, compris) => {
+  const today = toIso(new Date()), ok = (d) => (compris ? d <= today : d < today);
+  let out = '';
+  for (let k = 0; k < (e.rep ? 300 : 1) && ok(evtJour(e, k)); k++) out = evtJour(e, k);
+  return out;
+};
+// Une date déjà passée quand on l'écrit ne crée pas de retard : on attend la prochaine.
+const evtDepart = (e) => ({ ...e, fait: evtPassee(e), faitAvant: '', coche: false });
+const evtFait = (e) => { const c = evtCourant(e), p = evtPassee(e, true); return !c ? e : { ...e, faitAvant: e.fait || '', fait: p > c ? p : c, coche: true }; };
+const evtRefaire = (e) => ({ ...e, fait: e.faitAvant || '', faitAvant: '', coche: false });
+// La date de l'événement qui tombe ce jour-là, s'il y en a une.
+const evtCeJour = (e, key) => key >= e.date && (e.rep ? evtJour(e, Number(key.slice(0, 4)) - Number(e.date.slice(0, 4))) : e.date) === key;
+const evtVifs = (list) => (Array.isArray(list) ? list : []).filter(e => e && !e.supprime && isIsoDate(e.date));
+const evtDuJour = (list, key) => evtVifs(list).filter(e => evtCeJour(e, key)).map(e => ({ e, key, done: !!e.fait && key <= e.fait }))
+  .sort((a, b) => (a.e.heure || '').localeCompare(b.e.heure || ''));
+const evtAVenir = (list) => evtVifs(list).map(e => ({ e, key: evtCourant(e), done: false })).filter(x => x.key)
+  .sort((a, b) => `${a.key}${a.e.heure || ''}`.localeCompare(`${b.key}${b.e.heure || ''}`));
 // Date limite et dates clés de chaque appel enregistré, sauf les candidatures refusées.
 const callEvents = (list) => list.filter(o => callStatus(o) !== 'Refusée').flatMap(o => {
   const ev = [];
@@ -3785,7 +3898,7 @@ async function readZip(file) {
   return { get, meta: (name) => map[name] };
 }
 
-const BACKUP_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue', 'portfolios', 'site'];
+const BACKUP_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue', 'portfolios', 'site', 'evenements'];
 
 const listFiles = async () => {
   const db = await openFilesDb();
@@ -3918,6 +4031,8 @@ async function applyBackup(parsed, onProgress) {
     BACKUP_KEYS.forEach(k => { before[k] = localStorage.getItem('thalie.' + k); });
     try {
       BACKUP_KEYS.forEach(k => {
+        // Mes événements : ceux de la sauvegarde reviennent, même supprimés depuis ; une ancienne sauvegarde sans événements n'en efface aucun.
+        if (k === 'evenements') { if (Array.isArray(manifest.data[k])) localStorage.setItem('thalie.' + k, JSON.stringify(manifest.data[k].map(e => (e && !e.supprime ? { ...e, maj: Date.now() } : e)))); return; }
         if (manifest.data[k] !== undefined) { localStorage.setItem('thalie.' + k, JSON.stringify(manifest.data[k])); localStorage.setItem('thalie.mt.' + k, String(Date.now())); }
         else if (!legacy) { localStorage.removeItem('thalie.' + k); localStorage.setItem('thalie.mt.' + k, String(Date.now())); }
       });
@@ -5374,8 +5489,9 @@ function PostCard({ post, mediaList = [], onPatch, onStatus, onDelete, notify })
   );
 }
 
-function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualDone, statut = [], onOpenStatut, calls = [], onOpenCall, visites = [], onOpenVisites }) {
+function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualDone, statut = [], onOpenStatut, calls = [], onOpenCall, visites = [], onOpenVisites, evts = [], onEvt, onEvtFait }) {
   const now = new Date();
+  const [evtTous, setEvtTous] = useState(false);
   const [viewMode, setViewMode] = useState('list');
   const [platformFilter, setPlatformFilter] = useState('all');
   const [cursor, setCursor] = useState({ y: now.getFullYear(), m: now.getMonth() });
@@ -5425,14 +5541,17 @@ function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualD
       const dayStatut = statut.filter(e => e.key === key);
       const dayCalls = calls.filter(e => e.key === key);
       const dayVis = visites.filter(e => e.key === key);
+      const dayEvts = evtDuJour(evts, key);
       cells.push(
         <button
           key={key}
           onClick={() => setSelectedDay(key === selectedDay ? null : key)}
-          aria-label={`${d} ${MONTHS[cursor.m]} : ${dayPosts.length} post${dayPosts.length > 1 ? 's' : ''}${dayCalls.map(e => `, ${e.title} : ${e.call}`).join('')}${dayVis.map(e => `, visite du studio à ${e.time} : ${e.nom}`).join('')}`}
+          aria-label={`${d} ${MONTHS[cursor.m]} : ${dayPosts.length} post${dayPosts.length > 1 ? 's' : ''}${dayCalls.map(e => `, ${e.title} : ${e.call}`).join('')}${dayVis.map(e => `, visite du studio à ${e.time} : ${e.nom}`).join('')}${dayEvts.map(x => `, ${x.e.titre}`).join('')}`}
           className={`ag-cell ${key === selectedDay ? 'is-sel' : ''} ${key === todayIso ? 'is-today' : ''}`}
         >
           <span>{d}</span>
+          {dayEvts.slice(0, 3).map(({ e, done }) => <span key={e.id} className="ag-ev ag-evt" title={e.titre} style={done ? { opacity: 0.5, textDecoration: 'line-through' } : undefined}><Bell className="w-3 h-3 flex-shrink-0" /><span>{e.heure ? e.heure + ' ' : ''}{e.titre}</span></span>)}
+          {dayEvts.length > 3 && <span className="text-xs opacity-60">+{dayEvts.length - 3}</span>}
           {dayVis.slice(0, 3).map(e => <span key={e.id} className="ag-ev ag-visite" title={`Visite du studio : ${e.nom}`} style={e.done ? { opacity: 0.5 } : undefined}><Home className="w-3 h-3 flex-shrink-0" /><span>{e.time} {e.nom}</span></span>)}
           {dayVis.length > 3 && <span className="text-xs opacity-60">+{dayVis.length - 3}</span>}
           {dayPosts.slice(0, 3).map(p => { const PI = PLATFORM_ICONS[p.platform] || Mail; const vm = (p.mediaIds || []).map(id => mediaList.find(m => m.id === id)).find(m => m && m.type === 'image' && m.url); return (
@@ -5456,7 +5575,7 @@ function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualD
       <div className="ag-week">
         {weekDays.map(d => {
           const k = toIso(d);
-          const has = posts.some(p => p.date === k) || statut.some(e => e.key === k) || calls.some(e => e.key === k) || visites.some(e => e.key === k);
+          const has = posts.some(p => p.date === k) || statut.some(e => e.key === k) || calls.some(e => e.key === k) || visites.some(e => e.key === k) || evtDuJour(evts, k).length > 0;
           return (
             <button key={k} className={`${k === todayIso ? 't' : ''} ${selectedDay === k ? 'sel' : ''}`} onClick={() => setSelectedDay(selectedDay === k ? null : k)} aria-label={`${d.getDate()} ${MONTHS[d.getMonth()]}`}>
               {['L', 'M', 'M', 'J', 'V', 'S', 'D'][(d.getDay() + 6) % 7]}<b>{d.getDate()}</b>{has ? <i /> : <i style={{ opacity: 0 }} />}
@@ -5487,6 +5606,27 @@ function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualD
               <button onClick={() => setSelectedDay(null)} className="wd-chip wd-sp"><XIcon className="w-3.5 h-3.5" />Tout voir</button>
             </div>
           )}
+          {selectedDay && <button onClick={() => onEvt({ date: selectedDay })} className="wd-btn"><Plus className="w-3.5 h-3.5" />Ajouter un événement ce jour-là</button>}
+          {(() => {
+            const tous = selectedDay ? evtDuJour(evts, selectedDay) : evtAVenir(evts);
+            const list = selectedDay || evtTous ? tous : tous.slice(0, 6);
+            if (list.length === 0) return null;
+            return (
+              <div className="wd-card ag-evt-card">
+                <div className="wd-row"><h3 className="ag-sec" style={{ margin: 0 }}><Bell className="w-4 h-4" style={{ display: 'inline', verticalAlign: '-3px', marginRight: 6 }} />Mes événements</h3></div>
+                {list.map(({ e, key, done }) => { const n = daysUntil(key), vif = !done && key === evtCourant(e); return (
+                  <div key={e.id} className="ag-evt-row">
+                    <button className="ag-st-row" onClick={() => onEvt({ id: e.id })}>
+                      <b>{new Date(key + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(key.slice(0, 4) === String(now.getFullYear()) ? {} : { year: 'numeric' }) })}</b>
+                      <span><span className="ag-st-t" style={done ? { textDecoration: 'line-through', opacity: 0.6 } : undefined}>{e.titre}{vif && n < 0 && <i className="ag-st-u">En retard</i>}</span><small>{[e.heure, done ? 'Fait' : dueText(key), e.rep && 'chaque année'].filter(Boolean).join(' · ')}</small>{e.note && <small className="ag-evt-note">{e.note}</small>}</span>
+                    </button>
+                    {vif && n <= (e.avant || 0) && <button className="wd-chip" onClick={() => onEvtFait(e)} aria-label={`Marquer comme fait : ${e.titre}`}><Check className="w-3.5 h-3.5" />Fait</button>}
+                  </div>
+                ); })}
+                {!selectedDay && tous.length > 6 && <button className="wd-link" style={{ fontSize: 12, alignSelf: 'flex-start' }} onClick={() => setEvtTous(!evtTous)}>{evtTous ? 'En voir moins' : `Voir les ${tous.length}`}</button>}
+              </div>
+            );
+          })()}
           {(() => {
             const list = selectedDay ? visites.filter(e => e.key === selectedDay) : visites.filter(e => !e.done).slice(0, 6);
             if (list.length === 0) return null;
@@ -5549,8 +5689,9 @@ function AgendaView({ postsList, setPostsList, mediaList = [], notify, onRitualD
       <div className="tl-ph flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="tl-titlerow">
           <h2 className="font-serif font-bold text-lg text-stone-900">Agenda</h2>
-          <InfoTip text="Tes posts à publier, les visites de ton studio, les dates de tes open calls et celles de ton statut. Pour les posts, tu publies toi-même : copie le texte, ouvre le réseau, puis marque le post comme publié." />
+          <InfoTip text="Tes événements, tes posts à publier, les visites de ton studio, les dates de tes open calls et celles de ton statut. Pour les posts, tu publies toi-même : copie le texte, ouvre le réseau, puis marque le post comme publié." />
         </div>
+        <button className="wd-btn wd-coralbtn" onClick={() => onEvt({})}><Plus className="w-4 h-4" />Ajouter un événement</button>
       </div>
 
       <div className="wd-chips" style={{ overflowX: 'auto', flexWrap: 'nowrap', paddingBottom: 2 }}>
@@ -5582,9 +5723,17 @@ const FB_CONFIG = {
   messagingSenderId: "71278820077",
   appId: "1:71278820077:web:d6bd73aa303f2daf50eae4"
 };
-const SYNC_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'widgets.home', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue', 'portfolios', 'site'];
+const SYNC_KEYS = ['media', 'posts', 'contacts', 'history', 'templates', 'opencalls', 'documents', 'profile', 'settings', 'wins', 'widgets.home', 'livre.settings', 'livre.situation', 'livre.done', 'livre.baremes', 'livre.baremesHist', 'livre.relire', 'livre.motscles', 'livre.snooze', 'livre.papiers', 'sceno', 'catalogue', 'portfolios', 'site', 'evenements'];
 const lsGet = (k) => { try { return window.localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { window.localStorage.setItem(k, v); } catch (e) { /* stockage plein */ } };
+
+// Mes événements : deux appareils peuvent en ajouter chacun de leur côté, on garde tout (la version la plus récente de chacun).
+const evtLire = (json) => { try { const l = JSON.parse(json || '[]'); return Array.isArray(l) ? l.filter(e => e && e.id) : []; } catch (e) { return []; } };
+const evtFusion = (a, b) => {
+  const m = new Map();
+  [...a, ...b].forEach(e => { const x = m.get(e.id); if (!x || (e.maj || 0) > (x.maj || 0)) m.set(e.id, e); });
+  return [...m.values()].sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+};
 
 const Cloud = (() => {
   const state = { available: false, user: null, status: 'off', msg: '', busy: false, ready: false, last: Number(lsGet('thalie.cloud.last')) || 0 };
@@ -5675,11 +5824,22 @@ const Cloud = (() => {
   }
   const signOut = () => (auth ? auth.signOut() : Promise.resolve()).then(() => { window.location.reload(); });
 
+  async function pushEvts(json) {
+    const d = await col().doc('evenements').get();
+    const ici = evtLire(json), compte = d.exists ? evtLire(d.data().value) : [];
+    const tout = evtFusion(ici, compte), txt = JSON.stringify(tout);
+    if (txt !== JSON.stringify(evtFusion(compte, []))) await col().doc('evenements').set({ value: txt, updatedAt: Date.now() });
+    if (txt !== JSON.stringify(evtFusion(ici, []))) {
+      lsSet('thalie.evenements', JSON.stringify(evtFusion(evtLire(lsGet('thalie.evenements')), tout)));
+      window.dispatchEvent(new CustomEvent('thalie-evenements', { detail: tout }));
+    }
+  }
   async function pushKey(key, json, ts) {
     if (!state.user || !db) return;
     if (json.length > 900000) { set({ status: 'error', msg: '« ' + key + ' » dépasse 900 Ko : trop volumineux pour la synchronisation.' }); return; }
     try {
-      await col().doc(key).set({ value: json, updatedAt: ts });
+      if (key === 'evenements') await pushEvts(json);
+      else await col().doc(key).set({ value: json, updatedAt: ts });
       lsSet('thalie.cloud.last', String(Date.now()));
       set({ status: 'ok', last: Date.now(), msg: '' });
     } catch (e) {
@@ -5880,6 +6040,7 @@ const Cloud = (() => {
       for (const key of SYNC_KEYS) {
         const r = remote[key];
         const lraw = lsGet('thalie.' + key);
+        if (key === 'evenements') { await pushKey(key, lraw || '[]'); continue; }
         const lm = mt(key);
         if (r && r.updatedAt > lm) {
           lsSet('thalie.' + key, r.value);
@@ -6571,6 +6732,23 @@ button.wd-li:hover{border-color:var(--accent)}
 .ag-ev.ag-call span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .ag-ev.ag-visite{background:var(--p-mint);color:var(--ink-fixed)}
 .ag-ev.ag-visite span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ag-ev.ag-evt{background:var(--p-peach);color:var(--ink-fixed)}
+.ag-ev.ag-evt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.ag-evt-card{border-left:4px solid var(--p-peach)}
+.ag-evt-row{display:flex;align-items:center;gap:8px;border-top:1px solid var(--edge)}
+.ag-evt-row .ag-st-row{border-top:0;flex:1;min-width:0}
+.ag-evt-row .ag-st-row>b{min-width:88px}
+.ag-evt-row .ag-st-row>span{min-width:0;overflow-wrap:anywhere}
+.ag-evt-row>.wd-chip{flex:none}
+.ag-evt-note{white-space:pre-line}
+.ev-form{margin-top:12px}
+.ev-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--text);min-width:0}
+.ev-form .wd-field{font-size:16px;font-weight:400;min-width:0;min-height:44px}
+.tl-app[data-mode="dark"] .ev-form .wd-field{color-scheme:dark}
+.ev-quand{display:flex;gap:8px;font-size:12px;line-height:1.45;color:var(--t5);margin:0}.ev-quand svg{flex:none}
+.ev-etat{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px;padding:12px 14px;border-radius:18px;background:var(--soft2)}
+.ev-etat>span{margin-right:auto}.ev-etat b{display:block;font-size:14px}.ev-etat small{display:block;font-size:12px;color:var(--t5)}.ev-etat .wd-btn{align-self:center}
+.ev-sup{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;font-size:12px}
 .ag-visite-card{border-left:4px solid var(--p-mint)}
 .ag-visite-card .ag-st-row>b{min-width:88px}
 .ag-call-card{border-left:4px solid var(--p-butter)}
@@ -9222,6 +9400,14 @@ function App() {
     document.title = profile.studioName && profile.studioName !== DEFAULT_STUDIO_NAME ? profile.studioName : 'THALIE Studio';
   }, [profile.studioName]);
 
+  const [evts, setEvts] = usePersistentState('thalie.evenements', []);
+  const [evtCible, setEvtCible] = useState(null);
+  // Un événement ajouté sur un autre appareil rejoint la liste sans recharger la page.
+  useEffect(() => {
+    const h = (e) => setEvts(l => evtFusion(Array.isArray(l) ? l : [], e.detail));
+    window.addEventListener('thalie-evenements', h);
+    return () => window.removeEventListener('thalie-evenements', h);
+  }, []);
   const [wins, setWins] = usePersistentState('thalie.wins', []);
   const addWin = () => setWins(w => [...w.slice(-199), toIso(new Date())]);
   const weekStartIso = (() => {
@@ -9524,9 +9710,9 @@ function App() {
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
   }, []);
-  const go = (t) => { setSheet(null); if (t === 'visites') { openVisites(); return; } if (t === 'statut') { openBook('calendrier'); return; } if (t === 'statut-todo') { openBook('couverture'); return; } if (isProfilTab(t) && !inProfil) setRetour({ space, tab: activeTab, livre: ldhTab }); setActiveTab(t); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* facultatif */ } };
+  const go = (t) => { setSheet(null); if (t.startsWith('evt:')) { setEvtCible({ id: t.slice(4) }); return; } if (t === 'visites') { openVisites(); return; } if (t === 'statut') { openBook('calendrier'); return; } if (t === 'statut-todo') { openBook('couverture'); return; } if (isProfilTab(t) && !inProfil) setRetour({ space, tab: activeTab, livre: ldhTab }); setActiveTab(t); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* facultatif */ } };
   // Depuis n'importe quel espace : les notifications et les réglages ramènent à Communication et réseaux.
-  const goBiz = (t) => { if (t === 'visites') { openVisites(); return; } setSpace('thalie'); go(t); };
+  const goBiz = (t) => { if (t.startsWith('evt:')) { go(t); return; } if (t === 'visites') { openVisites(); return; } setSpace('thalie'); go(t); };
   const [callToOpen, setCallToOpen] = useState('');
   const callDates = React.useMemo(() => callEvents(openCallsList), [openCallsList]);
   // Visites du studio : relues à la connexion, au retour sur Thalie et après l'espace Site web.
@@ -9559,7 +9745,7 @@ function App() {
     document.addEventListener('visibilitychange', h);
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', h); };
   }, []);
-  const notifs = buildNotifications({ postsList, contactsList, openCallsList, backup, statut: statutUrg, visites });
+  const notifs = buildNotifications({ postsList, contactsList, openCallsList, backup, statut: statutUrg, visites, evts });
   const resetWidgets = () => {
     setHomeLayout(HOME_WIDGETS.map(x => x.slice()));
     notify('Widgets de l’accueil remis à zéro');
@@ -9620,7 +9806,7 @@ function App() {
     const pieces = catalogueSummary().pieces, posts = postsList.filter(p => p.status !== 'published').length, calls = openCallsList.filter(isCallOpen).length;
     return [[ImageIcon, pieces, pieces > 1 ? 'œuvres disponibles' : 'œuvre disponible', ''], [CalendarDays, posts, posts > 1 ? 'posts à publier' : 'post à publier', 'var(--p-butter)'], [Landmark, calls, calls > 1 ? 'candidatures' : 'candidature', 'var(--p-mint)']];
   })();
-  const lateAgenda = notifs.groups.some(g => g.key === 'late' && g.items.some(i => i.tab === 'agenda'));
+  const lateAgenda = notifs.groups.some(g => g.key === 'late' && g.items.some(i => i.tab === 'agenda' || i.tab.startsWith('evt:')));
   const ctx = {
     profile, setProfile, resetProfile,
     settings, setSettings, setColors, applyPreset, resetSettings, resetWidgets,
@@ -9662,7 +9848,7 @@ function App() {
           <main className="tl-main2">
             <ThalieHome profile={profile} images={images} onProfile={() => goBiz('profile')} notifs={notifs} openNotif={() => setSheet('notif')} onNotifGo={goBiz} onOpen={pickSpace} stats={homeStats} actions={homeActions} widgets={
               <HomeWidgets layout={homeLayout} setLayout={setHomeLayout} resetLayout={resetWidgets} mobile={mobile} settings={settings}
-                mediaList={mediaList} postsList={postsList} contactsList={contactsList} openCallsList={openCallsList} statut={statut}
+                mediaList={mediaList} postsList={postsList} contactsList={contactsList} openCallsList={openCallsList} statut={statut} evts={evts}
                 onNavigate={goBiz} openDeposit={() => setSheet('deposit')} openBook={openBook} bookSettings={bookSettings} />
             } />
           </main>
@@ -9746,7 +9932,7 @@ function App() {
           )}
 
           {tab === 'agenda' && (
-            <AgendaView visites={visites} onOpenVisites={openVisites} calls={callDates} onOpenCall={(id) => { setCallToOpen(id); go('opencalls'); }} mediaList={mediaList} statut={statut} onOpenStatut={() => openBook('calendrier')}
+            <AgendaView evts={evts} onEvt={setEvtCible} onEvtFait={(x) => { setEvts(l => l.map(e => (e.id === x.id ? { ...evtFait(e), maj: Date.now() } : e))); notify(x.rep ? `C’est noté. Prochaine fois : le ${frDate(evtCourant(evtFait(x)))}.` : 'C’est noté, l’événement est fait.'); }} visites={visites} onOpenVisites={openVisites} calls={callDates} onOpenCall={(id) => { setCallToOpen(id); go('opencalls'); }} mediaList={mediaList} statut={statut} onOpenStatut={() => openBook('calendrier')}
               postsList={postsList}
               setPostsList={setPostsList}
               notify={notify}
@@ -9805,6 +9991,7 @@ function App() {
       <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} go={go} backup={backup} />
       </>)}
       <DepositSheet open={(inHome || space === 'thalie') && sheet === 'deposit'} onClose={() => setSheet(null)} onAdd={handleQuickAddMedia} notify={notify} />
+      <EvtSheet cible={evtCible} evts={evts} setEvts={setEvts} onClose={() => setEvtCible(null)} notify={notify} />
       <NotifPanel open={sheet === 'notif'} onClose={() => setSheet(null)} data={notifs} go={goBiz} mobile={mobile} />
       <SpaceMenu open={menuOpen} onClose={() => setMenuOpen(false)} space={space} onPick={pickSpace} profile={profile} images={images} />
       </div>

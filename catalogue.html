@@ -24,6 +24,9 @@
 /* Ouvert à l'intérieur de Thalie : l'en-tête de Thalie remplace celui du Catalogue */
 if(/[?&]dans=thalie/.test(location.search)&&window.parent!==window)document.documentElement.dataset.embed='1';
 if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(location.search))document.documentElement.dataset.vue='reglages';
+/* Sur téléphone, dans Thalie : la barre du bas de Thalie remplace le menu de cette page */
+(function(){try{var d=document.documentElement,P=window.parent;if(P===window||!P.thalieBarre||!/[?&]dans=thalie/.test(location.search)||/[?&]vue=reglages/.test(location.search))return;
+ var m=P.matchMedia('(max-width:820px)'),f=function(){d.toggleAttribute('data-barre',m.matches)};f();window.addEventListener('resize',f);}catch(e){}})();
 /* Thème : celui de Thalie (jour ou nuit) quand le Catalogue est ouvert depuis Thalie */
 (function(){var d=document.documentElement;try{
  var ctx=JSON.parse(localStorage.getItem('sceno.ctx')||'null'),inTh=!!ctx||d.dataset.embed==='1'||/catalogue\.html$/.test(location.pathname),pre=(ctx&&ctx.pre)||'';
@@ -61,6 +64,12 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
   :root[data-vue="reglages"] .card{ border-radius:24px; }
   .reg-link{ display:inline-flex; margin-top:14px; padding:6px 0; background:none; border:none; color:var(--ink-dim); font:600 13px var(--font-ui); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
   .reg-link:hover{ color:var(--ink); }
+  /* La barre du bas de Thalie remplace le menu du haut : on garde le titre et la place de la barre */
+  :root[data-barre] header.top{ display:none; }
+  :root[data-barre] .app{ padding-bottom:92px; }
+  :root[data-barre] .toast{ bottom:84px; }
+  .barre-titre{ display:none; }
+  :root[data-barre] .barre-titre{ display:block; flex:1 1 100%; margin:4px 0 0; }
 </style>
 <style>
   :root{
@@ -450,7 +459,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
     .subnav .spacer{ display:none; }
   }
   .field-row3{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
-  @media (max-width:760px){ .field-row3{ grid-template-columns:1fr 1fr; } .field-row3 .field:first-child{ grid-column:1/-1; } }
+  @media (max-width:760px){ .field-row3{ grid-template-columns:repeat(2,minmax(0,1fr)); } .field-row3 .field:first-child{ grid-column:1/-1; } }
   .g-sort{ display:inline-flex; align-items:center; gap:8px; font:600 12.5px var(--font-ui); color:var(--ink-dim); }
   .g-sort select{ background:var(--surface); border:1px solid var(--hairline-strong); color:var(--ink); border-radius:999px; padding:7px 12px; font:600 12.5px var(--font-ui); }
   .g-group{ grid-column:1/-1; display:flex; align-items:baseline; gap:10px; margin:14px 0 -4px; padding-bottom:6px; border-bottom:1px solid var(--hairline); }
@@ -462,7 +471,15 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
   .g-badge.expo{ background:#7B6BB8; }
   .lightbox{ position:fixed; inset:0; background:rgba(0,0,0,.85); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; cursor:zoom-out; }
   .lightbox img{ max-width:100%; max-height:100%; border-radius:6px; }
-  @media (max-width:760px){ .card-grid{ grid-template-columns:1fr; } }
+  @media (max-width:760px){
+    .card-grid{ grid-template-columns:minmax(0,1fr); }
+    /* un champ ne dépasse jamais de sa colonne */
+    .field{ min-width:0; }
+    .field input:not([type=checkbox]):not([type=radio]), .field select, .field textarea{ width:100%; min-width:0; max-width:100%; }
+    .mrow{ grid-template-columns:minmax(0,1fr) 92px 28px; }
+    .mrow input{ width:100%; min-width:0; }
+  }
+  @media (max-width:380px){ .subnav .nav-items{ width:100%; } .subnav .nav-it{ flex:1 1 auto; min-width:0; padding-left:4px; padding-right:4px; font-size:10.5px; } }
 .chips{ display:flex; gap:8px; flex-wrap:wrap; margin:0 0 16px; }
   .chips .chip{ border:1px solid var(--hairline-strong); background:transparent; color:var(--ink-dim); border-radius:999px; padding:6px 14px; font:600 13px var(--font-ui); cursor:pointer; }
   .chips .chip:hover{ color:var(--ink); }
@@ -2655,29 +2672,74 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
     if(title) b.title = title; if(on) b.setAttribute('aria-current', 'page');
     b.onclick = fn; parent.appendChild(b); return b;
   }
+  var PLUR = { unique:'Toiles', print:'Prints', goodies:'Goodies' };
+  function ouvrirCat(id){
+    currentCat = id;
+    currentTab = id === 'goodies' ? (currentTab === 'catalogue' ? 'catalogue' : 'fiche') : 'oeuvres';
+    switchTab();
+  }
+  function nouvelleCat(){
+    var n = prompt('Nom de la nouvelle catégorie (ex. Dessin, Carte postale…)');
+    if(n && n.trim()){ var k = {id:genId(), nom:n.trim()}; state.catsOeuvres.push(k); saveState(); currentCat = k.id; currentTab = 'oeuvres'; switchTab(); }
+  }
+  /* ---------- barre du bas sur téléphone : dessinée par Thalie, avec les outils du Catalogue ---------- */
+  var barreVue = '';
+  function barre(){
+    if(!EMB || VUE_PRIX) return;
+    try{
+      if(!window.parent.thalieBarre) return;
+      var inCat = currentTab === 'oeuvres' || inGoodies(), dans = function(id){ return inCat && currentCat === id; };
+      var reste = topCats().filter(function(k){ return k.id !== 'unique'; }).map(function(k){
+        return ['cat:' + k.id, k.id === 'print' || k.id === 'goodies' ? k.id : 'categorie', PLUR[k.id] || k.nom, k.id === 'print' ? 'Tirages et exemplaires' : k.id === 'goodies' ? 'Modèles, perles et stock' : 'Mes pièces', k.id === 'print' ? 'var(--p-lav)' : k.id === 'goodies' ? 'var(--p-mint)' : 'var(--p-butter)', dans(k.id)];
+      }).concat([['depenses', 'depenses', 'Dépenses', 'Tickets et factures', 'var(--p-peach)', currentTab === 'depenses']]);
+      var b = { espace:'catalogue', label:'Navigation mobile du Catalogue',
+        cache: !!document.querySelector('body > .th-pick, body > .lightbox, body > .cert-overlay'),
+        boutons: [
+          ['accueil', 'Accueil du Catalogue', 'accueil', { on: currentTab === 'accueil' }],
+          ['cat:unique', 'Toiles', 'image', { on: dans('unique') }],
+          ['plus', 'Ajouter', 'plus', { feuille:'plus' }],
+          ['ventes', 'Ventes', 'ventes', { on: currentTab === 'ventes' }],
+          ['reste', 'Plus', 'reste', { feuille:'reste', on: reste.some(function(x){ return x[5]; }) }]
+        ],
+        feuilles: {
+          plus: { titre:'Ajouter', tuiles:[
+            ['q:toile', 'image', 'Nouvelle toile', 'Photo, prix et certificat', 'var(--p-blue)'],
+            ['q:print', 'print', 'Nouveau tirage', 'Un print et ses exemplaires', 'var(--p-lav)'],
+            ['q:goodie', 'goodies', 'Nouveau goodie', 'Composer un modèle', 'var(--p-mint)'],
+            ['q:vente', 'ventes', 'Vente de goodies', 'Noter ce qui est vendu', 'var(--p-butter)'],
+            ['q:ticket', 'depenses', 'Dépense', 'Photographier un ticket', 'var(--p-peach)'],
+            ['nouvelle', 'nouvelle', 'Nouvelle catégorie', 'Dessin, carte postale…', 'var(--p-pink)'] ] },
+          reste: { titre:'Le Catalogue', tuiles: reste }
+        } };
+      var vue = JSON.stringify(b); if(vue === barreVue) return; barreVue = vue;
+      b.aller = function(id){
+        if(id === 'nouvelle') nouvelleCat();
+        else if(id.slice(0, 2) === 'q:') actionRapide(id.slice(2));
+        else if(id.slice(0, 4) === 'cat:'){ oeuvreOpen = null; ouvrirCat(id.slice(4)); }
+        else { currentTab = id; switchTab(); }
+        window.scrollTo(0, 0);
+      };
+      window.parent.thalieBarre(b);
+    }catch(e){ /* sans Thalie, le menu du haut reste */ }
+  }
+  /* une photo, un certificat ou un choix en grand : la barre s'efface le temps de la fenêtre */
+  new MutationObserver(barre).observe(document.body, { childList:true });
   function renderNav(){
     if(!topCats().some(function(k){ return k.id === currentCat; })) currentCat = 'unique';
     var c = document.getElementById('nav-cats'), t = document.getElementById('nav-tools'), h = document.getElementById('nav-home');
     var inCat = currentTab === 'oeuvres' || inGoodies();
     c.innerHTML = ''; t.innerHTML = ''; h.innerHTML = '';
     navBtn(h, 'accueil', 'Accueil', currentTab === 'accueil', function(){ currentTab = 'accueil'; switchTab(); });
-    var PLUR = { unique:'Toiles', print:'Prints', goodies:'Goodies' };
     topCats().forEach(function(k){
-      navBtn(c, ICO[k.id] ? k.id : 'autre', PLUR[k.id] || k.nom, inCat && currentCat === k.id, function(){
-        currentCat = k.id;
-        currentTab = k.id === 'goodies' ? (currentTab === 'catalogue' ? 'catalogue' : 'fiche') : 'oeuvres';
-        switchTab();
-      });
+      navBtn(c, ICO[k.id] ? k.id : 'autre', PLUR[k.id] || k.nom, inCat && currentCat === k.id, function(){ ouvrirCat(k.id); });
     });
-    navBtn(c, 'plus', '', false, function(){
-      var n = prompt('Nom de la nouvelle catégorie (ex. Dessin, Carte postale…)');
-      if(n && n.trim()){ var k = {id:genId(), nom:n.trim()}; state.catsOeuvres.push(k); saveState(); currentCat = k.id; currentTab = 'oeuvres'; switchTab(); }
-    }, 'Ajouter une catégorie de produits', 'add');
+    navBtn(c, 'plus', '', false, nouvelleCat, 'Ajouter une catégorie de produits', 'add');
     /* dans Thalie, les réglages de prix sont avec les autres Réglages */
     TOOLS.forEach(function(k){ if(k[0] === 'accueil' || (EMB && k[0] === 'reglages')) return; navBtn(t, k[0], k[1], currentTab === k[0], function(){ currentTab = k[0]; switchTab(); }); });
     /* sur téléphone, le menu défile : on garde l'onglet actif en vue */
     var onB = document.querySelector('.nav-bar .nav-it.on'), bar = document.querySelector('.nav-bar');
     if(onB && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, onB.offsetLeft - bar.clientWidth / 2 + onB.offsetWidth / 2);
+    barre();
   }
   function renderGoodiesNav(){
     var el = document.getElementById('goodies-nav');
@@ -2685,6 +2747,7 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
     el.style.display = show ? 'flex' : 'none';
     if(!show) return;
     el.innerHTML = '';
+    el.innerHTML = '<h2 class="barre-titre">Goodies</h2>';
     var seg = document.createElement('div'); seg.className = 'nav-items'; el.appendChild(seg);
     GOODIES_TABS.forEach(function(k){
       navBtn(seg, k[1], k[2], currentTab === k[0] || (k[0] === 'overview' && currentTab === 'ratios'), function(){ currentTab = k[0]; switchTab(); }, k[3]);
@@ -2892,12 +2955,14 @@ if(document.documentElement.dataset.embed==='1'&&/[?&]vue=reglages/.test(locatio
     if(t.dataset.stk){ stepStock(t.dataset.stk, +t.dataset.d); return; }
     if(t.dataset.quicksell){ e.stopPropagation(); var o = state.oeuvres.filter(function(x){ return x.id === t.dataset.quicksell; })[0]; if(o){ quickSell(o); renderAccueil(); } return; }
     if(t.dataset.open){ var o2 = state.oeuvres.filter(function(x){ return x.id === t.dataset.open; })[0]; if(o2){ currentCat = o2.cat; oeuvreOpen = o2.id; currentTab = 'oeuvres'; switchTab(); window.scrollTo(0,0); } return; }
-    var k = t.dataset.q; if(!k) return;
+    if(t.dataset.q) actionRapide(t.dataset.q);
+  });
+  function actionRapide(k){
     if(k === 'toile' || k === 'print'){ var n = newOeuvre(k === 'print' ? 'print' : 'unique', k === 'print' ? 'print' : 'unique'); state.oeuvres.unshift(n); saveState(); currentCat = n.cat; oeuvreOpen = n.id; currentTab = 'oeuvres'; switchTab(); }
     else if(k === 'goodie'){ currentCat = 'goodies'; currentTab = 'fiche'; switchTab(); createModel(); }
     else if(k === 'vente'){ currentTab = 'ventes'; switchTab(); var vb = elViewVentes.querySelector('[data-vg="open"]'); if(vb) vb.click(); }
     else if(k === 'ticket'){ currentTab = 'depenses'; switchTab(); var tb = document.getElementById('dep-file'); if(tb) tb.click(); }
-  });
+  }
 
   function switchTab(){
     ensureState();

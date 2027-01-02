@@ -85,6 +85,7 @@ const LayoutDashboard = makeIcon('LayoutDashboard');
 const Palette = makeIcon('Palette');
 const PenLine = makeIcon('PenLine', 'PenTool', 'Pen');
 const CalendarDays = makeIcon('CalendarDays', 'Calendar');
+const CalendarPlus = makeIcon('CalendarPlus', 'CalendarDays', 'Calendar');
 const Landmark = makeIcon('Landmark');
 const Settings = makeIcon('Settings');
 const User = makeIcon('User');
@@ -105,13 +106,11 @@ const Instagram = makeIcon('Instagram', 'Camera');
 const Briefcase = makeIcon('Briefcase');
 const LayoutGrid = makeIcon('LayoutGrid', 'Grid');
 const Leaf = makeIcon('Leaf');
-const GripVertical = makeIcon('GripVertical');
 const XIcon = makeIcon('X');
 const ChevronLeft = makeIcon('ChevronLeft');
 const ChevronRight = makeIcon('ChevronRight');
 const ChevronUp = makeIcon('ChevronUp');
 const ChevronDown = makeIcon('ChevronDown');
-const BarChart = makeIcon('BarChart3', 'BarChart');
 const Camera = makeIcon('Camera');
 const Cuboid = makeIcon('Box', 'Cuboid', 'Package');
 const PriceTag = makeIcon('Tag', 'Tags', 'Ticket');
@@ -119,11 +118,45 @@ const PortfolioIcon = makeIcon('BookImage', 'GalleryVerticalEnd', 'Images', 'Ima
 const SiteIcon = makeIcon('Globe', 'Earth');
 const MenuIcon = makeIcon('Menu', 'AlignJustify');
 const Mic = makeIcon('Mic');
-const LayoutIcon = makeIcon('PanelsTopLeft', 'LayoutTemplate', 'Layout');
 const Moon = makeIcon('Moon');
 const Sun = makeIcon('Sun');
 const MoreIcon = makeIcon('MoreHorizontal', 'Ellipsis');
 const FileIcon = makeIcon('FileText', 'File');
+const PrinterIcon = makeIcon('Printer'), GemIcon = makeIcon('Gem'), BanknoteIcon = makeIcon('Banknote'), ReceiptIcon = makeIcon('Receipt', 'FileText'), FolderIcon = makeIcon('Folder'), FolderPlusIcon = makeIcon('FolderPlus', 'Folder'), ChartIcon = makeIcon('BarChart3', 'ChartColumn', 'BarChart'), NewsIcon = makeIcon('Newspaper', 'Mail');
+
+// --- La barre du bas sur téléphone : la même dans tous les espaces, seuls ses outils changent. ---
+// Cinq places au plus : l'accueil de l'espace à gauche, « + » au milieu quand il y a quelque chose à ajouter, « Plus » à droite.
+// Un bouton : { id, label, Icon, on, dot, plus, f }. Le nom n'est pas affiché, il est lu par les lecteurs d'écran.
+function TlDock({ label, items }) {
+  return (
+    <nav className="tl-dock" aria-label={label}>
+      {items.map(({ id, label: nom, Icon, on, dot, plus, f }) => (
+        <button key={id} type="button" className={plus ? 'plus' : on ? 'on' : ''} onClick={f} aria-label={dot ? `${nom} (${dot})` : nom} aria-current={on ? 'page' : undefined}>
+          <Icon className="w-5 h-5" />{dot && <i className="dot" />}
+        </button>
+      ))}
+    </nav>
+  );
+}
+// Le Catalogue et le Site web sont des pages à part : ils décrivent leurs outils ici, et Thalie dessine la barre.
+// Reçu : { espace, label, boutons: [[id, nom, icône, { on, dot, feuille }]], feuilles: { plus: { titre, tuiles: [[id, icône, nom, détail, couleur]] } }, cache, aller(id) }
+window.thalieBarre = (b) => { window.thalieBarre.etat = b; window.dispatchEvent(new Event('thalie-barre')); };
+const BARRE_ICONES = { accueil: Home, image: ImageIcon, plus: Plus, ventes: BanknoteIcon, reste: LayoutGrid, print: PrinterIcon, goodies: GemIcon, categorie: FolderIcon, nouvelle: FolderPlusIcon, depenses: ReceiptIcon, chiffres: ChartIcon, textes: PenLine, agenda: CalendarDays, allure: Palette, news: NewsIcon, reglages: Sliders };
+function FrameDock({ space }) {
+  const [b, setB] = useState(window.thalieBarre.etat);
+  const [feuille, setFeuille] = useState('');
+  useEffect(() => { const h = () => setB(window.thalieBarre.etat); window.addEventListener('thalie-barre', h); h(); return () => window.removeEventListener('thalie-barre', h); }, []);
+  useEffect(() => { setFeuille(''); return () => { window.thalieBarre.etat = null; }; }, [space]);
+  if (!b || b.espace !== space || b.cache) return null;
+  const aller = (id) => { setFeuille(''); try { b.aller(id); } catch (e) { /* page en cours de rechargement */ } };
+  const f = feuille && b.feuilles[feuille];
+  return (
+    <>
+      <TlDock label={b.label} items={b.boutons.map(([id, label, ic, o = {}]) => ({ id, label, Icon: BARRE_ICONES[ic], on: o.on, dot: o.dot, plus: id === 'plus', f: () => (o.feuille ? setFeuille(o.feuille) : aller(id)) }))} />
+      {f && <TilesSheet titre={f.titre} tiles={f.tuiles.map(([id, ic, label, sub, bg, on]) => [id, BARRE_ICONES[ic], label, sub, bg, on])} onClose={() => setFeuille('')} onPick={aller} />}
+    </>
+  );
+}
 
 
 // ======================================================================
@@ -217,7 +250,6 @@ const DEFAULT_SETTINGS = {
   backupReminderDays: 30,
   weeklyGoal: 3
 };
-const DEFAULT_STUDIO_NAME = 'THALIE STUDIO';
 const DEFAULT_TAGLINE = 'Voici la vue générale de tes travaux, publications et opportunités.';
 const DEFAULT_PROFILE = {
   name: 'Artiste',
@@ -227,11 +259,9 @@ const DEFAULT_PROFILE = {
   website: '',
   instagram: '',
   bio: '',
-  studioName: DEFAULT_STUDIO_NAME,
-  logoEmoji: '🌿',
   tagline: ''
 };
-const IMAGE_KEYS = ['avatar', 'logo', 'cover', 'hero', 'bg'];
+const IMAGE_KEYS = ['avatar', 'cover', 'hero', 'bg'];
 const START_TABS = [
   ['dashboard', 'Aujourd’hui'], ['studio', 'Atelier'], ['templates', 'Modèles de textes'],
   ['agenda', 'Agenda'], ['contacts', 'Réseau'], ['opencalls', 'Open calls']
@@ -556,7 +586,6 @@ function ProfileView({ notify, go, bs }) {
   const { profile, setProfile, images, setImage } = React.useContext(UiContext);
   const mobile = useMedia('(max-width: 820px)');
   const [openP, setOpenP] = useState(false);
-  const [openS, setOpenS] = useState(false);
   const set = (k, v) => setProfile(p => ({ ...p, [k]: v }));
   const text = (k, placeholder, type = 'text') => (
     <input type={type} value={profile[k] || ''} onChange={(e) => set(k, e.target.value)} placeholder={placeholder} className={FIELD_CLS} />
@@ -596,27 +625,12 @@ function ProfileView({ notify, go, bs }) {
         <Field label="Biographie courte">
           <textarea value={profile.bio || ''} onChange={(e) => set('bio', e.target.value)} placeholder="Quelques lignes sur ta démarche, tes matières, ton univers…" className={`${FIELD_CLS} h-24`} />
         </Field>
+        <p className="text-xs text-stone-400">Tout est enregistré automatiquement.</p>
         </>}
       </section>
 
       <div className="st-col">
       {go && <ProfilStatutCard go={go} bs={bs} />}
-      <section className="wd-card" style={{ gap: 14 }}>
-        {mobile ? <button type="button" className="st-fold" onClick={() => setOpenS(!openS)} aria-expanded={openS}><span className="wd-h2" style={{ fontSize: 16 }}>Mon studio & mon accueil</span>{openS ? <ChevronUp className="w-4 h-4 opacity-60" /> : <ChevronDown className="w-4 h-4 opacity-60" />}</button> : <h3 className="wd-h2" style={{ fontSize: 16 }}>Mon studio & mon accueil</h3>}
-        {(!mobile || openS) && <>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Nom du studio">{text('studioName', DEFAULT_STUDIO_NAME)}</Field>
-          <Field label="Logo">
-            <div className="flex items-center gap-2">
-              <div style={{ flex: 1 }}>{text('logoEmoji', '🌿')}</div>
-              <ImgBtn label={images.logo ? 'Changer' : 'Image'} icon={Upload} onPick={(v) => setImage('logo', v)} maxSide={256} keepAlpha notify={notify} />
-              {images.logo && <button type="button" className="st-mini" onClick={() => setImage('logo', '')} aria-label="Retirer le logo"><Trash2 className="w-3.5 h-3.5" /></button>}
-            </div>
-          </Field>
-        </div>
-        <p className="text-xs text-stone-400">Tout est enregistré automatiquement.</p>
-        </>}
-      </section>
       </div>
     </div>
   );
@@ -642,7 +656,7 @@ function ProfilStatutCard({ go, bs }) {
 
 // --- PAGE RÉGLAGES ---
 function SettingsView({ notify }) {
-  const { settings, setSettings, setColors, applyPreset, resetSettings, resetWidgets, profile, setProfile, images, setImage, resetProfile } = React.useContext(UiContext);
+  const { settings, setSettings, setColors, applyPreset, resetSettings, profile, setProfile, images, setImage, resetProfile } = React.useContext(UiContext);
   const [confirm, setConfirm] = useState('');
   const importRef = React.useRef(null);
   const c = settings.colors;
@@ -751,7 +765,6 @@ function SettingsView({ notify }) {
             <Upload className="w-3.5 h-3.5" /> Importer
           </button>
           {confirmBtn('app', 'Réinitialiser l’apparence', resetSettings)}
-          {confirmBtn('widgets', 'Réinitialiser les widgets de l’accueil', resetWidgets)}
           {confirmBtn('profile', 'Réinitialiser le profil', resetProfile)}
         </div>
       </Section>
@@ -914,19 +927,6 @@ function buildNotifications({ postsList, contactsList, openCallsList, backup, st
   return { groups, total: late.length + due.length + remind.length };
 }
 
-// --- Widgets de l'accueil (chacun lit tes vraies données) ---
-// Une seule disposition pour l'ordinateur et le téléphone : [identifiant, taille].
-const HOME_WIDGETS = [['livre', 1], ['catalogue', 1], ['agenda', 1]];
-// Première ouverture : on garde les widgets encore utiles que tu avais ajoutés toi-même à l'ancien tableau de bord.
-const homeWidgetsInit = () => {
-  const out = HOME_WIDGETS.map(x => x.slice());
-  try {
-    const old = JSON.parse(window.localStorage.getItem('thalie.widgets.d') || '[]');
-    (Array.isArray(old) ? old : []).forEach(x => { if (Array.isArray(x) && ['pubs', 'relances', 'rythme'].includes(x[0]) && !out.some(([id]) => id === x[0])) out.push([x[0], 1]); });
-  } catch (e) { /* ancienne disposition illisible : on prend celle de départ */ }
-  return out;
-};
-
 function WCard({ icon: Icon, title, right, className = '', children }) {
   return (
     <div className={`wd-card ${className}`}>
@@ -942,7 +942,7 @@ const dueText = (iso) => {
 };
 const weekStartOf = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return toIso(d); };
 
-// Widget « Récemment dans l'atelier » : filtres par type, tuiles pastel, réseaux où le contenu a servi.
+// « Récemment dans l'atelier », sur la page Aujourd'hui : filtres par type, tuiles pastel, réseaux où le contenu a servi.
 function AtelierWidget({ size, mobile, media, posts, go, openDeposit }) {
   const [f, setF] = useState('all');
   const list = media.filter(m => f === 'all' || m.type === f).slice(0, mobile ? 3 : size);
@@ -974,243 +974,6 @@ function AtelierWidget({ size, mobile, media, posts, go, openDeposit }) {
           </div>
         )}
     </WCard>
-  );
-}
-
-function buildWidgets(c) {
-  const { media, posts, contacts, calls, go, mobile, settings } = c;
-  const todo = posts.filter(p => p.status !== 'published');
-  const done = posts.filter(p => p.status === 'published');
-  return {
-    candid: {
-      t: 'Mes candidatures', d: 'Appels en cours et progression par étape.', Icon: Landmark, sizes: [1, 2, 3],
-      render: (size) => {
-        const list = sortCalls(calls);
-        if (mobile) {
-          return (
-            <div>
-              <div className="wd-sechd">Mes candidatures<small>Glisse →</small></div>
-              {list.length === 0 ? <div className="wd-empty">Aucune candidature pour l’instant. <button className="wd-link" onClick={() => go('opencalls')}>Nouvel appel</button></div> : (
-                <div className="wd-car wd-carbleed">
-                  {list.map((o, i) => {
-                    const cp = callProgress(o);
-                    const sent = !isCallOpen(o);
-                    return (
-                      <button key={o.id} className={`wd-mcc ${sent ? 'mint' : i % 2 === 1 ? 'lav' : ''}`} onClick={() => go('opencalls')}>
-                        <h4>{o.title}</h4>
-                        {sent
-                          ? <span className="wd-pill wd-light" style={{ alignSelf: 'flex-start', color: '#0b7a55' }}><Check className="w-3.5 h-3.5" />{callStatus(o)}</span>
-                          : <span className="wd-pill wd-light" style={{ alignSelf: 'flex-start', color: o.deadline && daysUntil(o.deadline) <= 7 ? '#b4233c' : undefined }}><Clock className="w-3.5 h-3.5" />{o.deadline ? dueText(o.deadline) : 'Pas de date limite'}</span>}
-                        <div className="in2">
-                          <div className="wd-row"><b className="wd-big2">{Math.round((cp.done / cp.total) * 100)}%</b><small className="wd-sp">{cp.next ? `étape ${cp.nextIndex} sur ${cp.total}` : 'terminée'}</small></div>
-                          <div className="wd-seg">{cp.steps.map(s => <i key={s.id} className={s.done ? 'd' : ''} />)}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        }
-        const shown = list.slice(0, size);
-        return (
-          <div className="wd-coral">
-            <h2 className="wd-coral-h">Mes candidatures<button className="wd-pill wd-light wd-sp" onClick={() => go('opencalls')}>Voir tout<ArrowRight className="w-3.5 h-3.5" /></button></h2>
-            {shown.length === 0 ? (
-              <div className="wd-call"><b>Aucune candidature pour l’instant</b><small>Ajoute le PDF d’un appel : l’assistante t’aide à le résumer.</small><button className="wd-btn wd-coralbtn" onClick={() => go('opencalls')}><Plus className="w-3.5 h-3.5" />Nouvel appel</button></div>
-            ) : (
-              <div className={`wd-calls wd-cols${size}`}>
-                {shown.map(o => {
-                  const cp = callProgress(o);
-                  const sent = !isCallOpen(o);
-                  return (
-                    <button key={o.id} className="wd-call" onClick={() => go('opencalls')}>
-                      <h4>{o.title}</h4>
-                      {sent
-                        ? <span className="wd-pill" style={{ alignSelf: 'flex-start', color: '#0b7a55' }}><Check className="w-3.5 h-3.5" />{callStatus(o)}</span>
-                        : <span className="wd-pill" style={{ alignSelf: 'flex-start', color: o.deadline && daysUntil(o.deadline) <= 7 ? '#b4233c' : undefined }}><Clock className="w-3.5 h-3.5" />{o.deadline ? dueText(o.deadline) : 'Pas de date limite'}</span>}
-                      <div>
-                        <span className="wd-pct">{Math.round((cp.done / cp.total) * 100)}%<small>{cp.next ? `étape ${cp.nextIndex} sur ${cp.total}` : 'terminée'}</small></span>
-                        <div className="wd-seg">{cp.steps.map(s => <i key={s.id} className={s.done ? 'd' : ''} />)}</div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
-      }
-    },
-    atelier: {
-      t: 'Récemment dans l’atelier', d: 'Tes dernières photos, vidéos et textes.', Icon: ImageIcon, sizes: [1, 2, 3],
-      render: (size) => <AtelierWidget size={size} mobile={mobile} media={media} posts={posts} go={go} openDeposit={c.openDeposit} />
-    },
-    pubs: {
-      t: 'Prochaines publications', d: 'Les posts à publier bientôt.', Icon: Megaphone, sizes: [1, 2],
-      render: (size) => {
-        const list = [...todo].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).slice(0, size === 1 ? 2 : 3);
-        return (
-          <WCard title="Prochaines publications" icon={Megaphone}>
-            {list.length === 0 && <div className="wd-empty">Rien de prévu. Compose un post depuis l’atelier.</div>}
-            {list.map(p => { const PI = PLATFORM_ICONS[p.platform] || Megaphone; return (
-              <button key={p.id} className="wd-li" onClick={() => go('agenda')}><span className="wd-ic"><PI className="w-4 h-4" /></span><span><b>{p.title}</b><small>{PLATFORMS[p.platform]} · {fmtLong(p.date)}{p.time ? ` · ${p.time}` : ''}</small></span><span className="wd-pill wd-sp">{STATUS_LABELS[p.status] || 'Brouillon'}</span></button>
-            ); })}
-          </WCard>
-        );
-      }
-    },
-    relances: {
-      t: 'Relances', d: 'Contacts à relancer.', Icon: Mail, sizes: [1, 2],
-      render: (size) => {
-        const today = toIso(new Date());
-        const list = contacts.filter(x => x.followUpDate).sort((a, b) => a.followUpDate.localeCompare(b.followUpDate)).slice(0, size === 1 ? 2 : 3);
-        const lateN = contacts.filter(x => x.followUpDate && x.followUpDate <= today).length;
-        return (
-          <WCard title="Relances" icon={Mail} right={lateN > 0 ? <span className="wd-pill wd-sp wd-rose">{lateN} à relancer</span> : null}>
-            {list.length === 0 && <div className="wd-empty">Aucune relance programmée.</div>}
-            {list.map(x => { const n = daysSince(x.followUpDate); return (
-              <button key={x.id} className="wd-li" onClick={() => go('contacts')}><span className="wd-av">{initialsOf(x.name)}</span><span><b>{x.name}</b><small>{x.detail}</small></span><span className={`wd-pill wd-sp ${n > 0 ? 'wd-rose' : ''}`}>{n > 0 ? plural(n, 'jour', 'jours') : n === 0 ? 'Aujourd’hui' : fmtLong(x.followUpDate)}</span></button>
-            ); })}
-          </WCard>
-        );
-      }
-    },
-    rythme: {
-      t: 'Rythme de publication', d: 'Posts publiés cette semaine.', Icon: BarChart, sizes: [1, 2],
-      render: () => {
-        const goal = settings.weeklyGoal || 3;
-        const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return toIso(d); });
-        const counts = days.map(d => done.filter(p => (p.publishedAt || p.date) === d).length);
-        const total = counts.reduce((a, b) => a + b, 0);
-        const pct = Math.min(100, Math.round((total / goal) * 100));
-        return (
-          <WCard title="Rythme de publication" icon={BarChart}>
-            <div className="wd-row"><b className="wd-big2">{pct}%</b><small>de ton objectif<br />{total} post{total > 1 ? 's' : ''} sur {goal} cette semaine</small></div>
-            <div className="wd-bar"><i style={{ width: pct + '%', background: 'var(--p-lav)' }} /></div>
-            <div className="wd-cols7">{counts.map((n, i) => <i key={i} className={i === 6 ? 'h' : ''} style={{ height: `${18 + n * 30}%` }} />)}</div>
-          </WCard>
-        );
-      }
-    },
-    agenda: {
-      t: 'Calendrier du mois', d: 'Tes publications, tes événements et tes dates de statut.', Icon: CalendarDays, sizes: [1, 2],
-      render: () => {
-        const now = new Date();
-        const y = now.getFullYear(), m = now.getMonth();
-        const offset = (new Date(y, m, 1).getDay() + 6) % 7;
-        const dim = new Date(y, m + 1, 0).getDate();
-        const has = new Set([...posts.map(p => p.date), ...c.statut.map(e => e.key)]);
-        const cells = [];
-        for (let i = 0; i < offset; i++) cells.push(<span key={'o' + i} className="o" />);
-        for (let d = 1; d <= dim; d++) {
-          const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          cells.push(<span key={key} className={key === toIso(now) ? 't' : has.has(key) || evtDuJour(c.evts, key).length > 0 ? 'y' : ''}>{d}</span>);
-        }
-        return (
-          <WCard title={`${MONTHS[m].charAt(0).toUpperCase() + MONTHS[m].slice(1)} ${y}`} icon={CalendarDays}>
-            <button className="wd-cal7" onClick={() => go('agenda')}>{'LMMJVSD'.split('').map((x, i) => <span key={'h' + i} className="o">{x}</span>)}{cells}</button>
-          </WCard>
-        );
-      }
-    },
-    catalogue: {
-      t: 'Ventes et dépenses', d: 'Tes chiffres de l’année, repris du Catalogue.', Icon: PriceTag, sizes: [1, 2],
-      render: () => {
-        const s = catalogueSummary();
-        const eur = (v) => v.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-        const row = (I, label, sub, v, bg) => <div className="wd-li"><span className="wd-ic" style={{ background: bg, color: 'var(--ink-fixed)' }}><I className="w-4 h-4" /></span><span><b>{label}</b><small>{sub}</small></span><b className="wd-sp" style={{ fontSize: 16 }}>{v}</b></div>;
-        return (
-          <WCard title={`Ventes et dépenses ${s.year}`} icon={PriceTag}>
-            {row(EuroIcon, 'Ventes', s.nbVentes > 0 ? plural(s.nbVentes, 'vente', 'ventes') : 'Aucune vente pour l’instant', eur(s.ventes), 'var(--p-mint)')}
-            {row(Receipt, 'Dépenses', 'Notées dans le Catalogue', eur(s.depenses), 'var(--p-peach)')}
-            <button className="wd-btn" style={{ alignSelf: 'flex-start', marginTop: 'auto' }} onClick={openCatalogue}><PriceTag className="w-3.5 h-3.5" />Ouvrir le Catalogue</button>
-          </WCard>
-        );
-      }
-    },
-    livre: {
-      t: 'Statut Artiste Auteur', d: 'Tes prochaines dates d’artiste-auteur.', Icon: BookOpen, sizes: [1, 2],
-      render: (size) => <LdhWidget size={size} mobile={mobile} openBook={c.openBook} bs={c.bookSettings} />
-    }
-  };
-}
-
-// « Mes widgets », en bas de l'accueil : à ajouter, déplacer ou retirer librement.
-function HomeWidgets(props) {
-  const { layout, setLayout, resetLayout, mobile } = props;
-  const [editing, setEditing] = useState(false);
-  const [drawer, setDrawer] = useState(false);
-  const [dragIdx, setDragIdx] = useState(null);
-  const [overIdx, setOverIdx] = useState(null);
-  const W = buildWidgets({ ...props, go: props.onNavigate, media: props.mediaList, posts: props.postsList, contacts: props.contactsList, calls: props.openCallsList });
-  const items = (Array.isArray(layout) ? layout : HOME_WIDGETS).filter(([id]) => W[id]);
-  const free = Object.keys(W).filter(id => !items.some(([x]) => x === id));
-  const set = (fn) => setLayout(fn(items.map(x => x.slice())));
-  const move = (i, j) => set(l => { if (j < 0 || j >= l.length) return l; const [m] = l.splice(i, 1); l.splice(j, 0, m); return l; });
-  const toggleEdit = () => { setEditing(!editing); setDrawer(false); };
-
-  return (
-    <section aria-labelledby="hm-wd">
-      <div className="hm-wdhead">
-        <h2 id="hm-wd" className="hm-title">Mes widgets</h2>
-        <button className="wd-btn wd-sp" onClick={toggleEdit}><LayoutIcon className="w-3.5 h-3.5" />{editing ? 'Terminer' : 'Personnaliser'}</button>
-      </div>
-      {editing && (
-        <div className="wd-banner">
-          <LayoutIcon className="w-4 h-4" />
-          <span><b>Mode personnalisation</b><small>{mobile ? 'Monte, descends ou retire chaque widget.' : 'Glisse un widget pour le déplacer, choisis sa taille, ou retire-le avec la croix.'}</small></span>
-          <span className="wd-sp wd-chips">
-            <button className="wd-btn" onClick={() => setDrawer(true)}><Plus className="w-4 h-4" />Ajouter</button>
-            <button className="wd-btn" onClick={resetLayout}><RotateCcw className="w-4 h-4" />Réinitialiser</button>
-          </span>
-        </div>
-      )}
-      <div className={`wd-grid ${editing ? 'is-edit' : ''}`}>
-        {items.length === 0 && <div className="wd-empty wd-all">Aucun widget ici. Touche « Personnaliser » puis « Ajouter » si tu en veux.</div>}
-        {items.map(([id, size], i) => {
-          const w = W[id];
-          const sz = mobile ? 1 : (w.sizes.includes(size) ? size : w.sizes[w.sizes.length - 1]);
-          return (
-            <div
-              key={id}
-              className={`wd-w s${sz} ${dragIdx === i ? 'is-drag' : ''} ${overIdx === i && dragIdx !== null && dragIdx !== i ? 'is-over' : ''}`}
-              draggable={editing && !mobile}
-              onDragStart={(e) => { if (editing) { setDragIdx(i); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', id); } catch (err) {} } }}
-              onDragOver={(e) => { if (editing && dragIdx !== null) { e.preventDefault(); setOverIdx(i); } }}
-              onDrop={(e) => { e.preventDefault(); if (dragIdx !== null) move(dragIdx, i); setDragIdx(null); setOverIdx(null); }}
-              onDragEnd={() => { setDragIdx(null); setOverIdx(null); }}
-            >
-              {editing && (
-                <div className="wd-bar2">
-                  <span className="wd-grip"><GripVertical className="w-4 h-4" /></span>
-                  <span className="wd-name">{w.t}</span>
-                  <button onClick={() => move(i, i - 1)} disabled={i === 0} aria-label="Avant">{mobile ? <ChevronUp className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}</button>
-                  {!mobile && <span className="wd-sizes">{[1, 2, 3].map(n => <button key={n} className={n === sz ? 'on' : ''} disabled={!w.sizes.includes(n)} onClick={() => set(l => { l[i][1] = n; return l; })}>{'?SML'[n]}</button>)}</span>}
-                  <button onClick={() => move(i, i + 1)} disabled={i === items.length - 1} aria-label="Après">{mobile ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}</button>
-                  <button className="rm" onClick={() => set(l => { l.splice(i, 1); return l; })} aria-label="Retirer"><XIcon className="w-4 h-4" /></button>
-                </div>
-              )}
-              {w.render(sz)}
-            </div>
-          );
-        })}
-      </div>
-      {drawer && <div className="tl-scrim" onClick={() => setDrawer(false)} />}
-      {drawer && (
-        <aside className="tl-sheet wd-drawer" aria-label="Bibliothèque de widgets">
-          <div className="tl-handle" />
-          <div className="wd-row"><h3 className="wd-h2">Ajouter un widget</h3><button className="wd-ib wd-sp" onClick={() => setDrawer(false)} aria-label="Fermer"><XIcon className="w-4 h-4" /></button></div>
-          <small>Choisis ce que tu veux voir en bas de ton accueil.</small>
-          <div className="wd-lab">Widgets disponibles</div>
-          {free.length === 0 && <small>Tous les widgets sont déjà sur ton accueil.</small>}
-          {free.map(id => { const w = W[id]; const I = w.Icon; return (
-            <div key={id} className="wd-li"><span className="wd-ic"><I className="w-4 h-4" /></span><span><b>{w.t}</b><small>{w.d}</small></span><button className="wd-btn wd-sp" onClick={() => set(l => { l.push([id, 1]); return l; })}><Plus className="w-3.5 h-3.5" />Ajouter</button></div>
-          ); })}
-        </aside>
-      )}
-    </section>
   );
 }
 
@@ -1606,14 +1369,12 @@ function SpaceHeader({ space, onMenu, nav, extra, isDark, onToggleDark, onNotif,
 
 // --- L'ACCUEIL DE THALIE : la page d'ouverture. ---
 // Même habillage que le reste de Thalie : cartes en verre (wd-card), carte corail et pastels.
-// De haut en bas : le logo, la fiche profil et les alertes, les applications, leurs actions rapides, puis tes widgets.
+// De haut en bas : le logo, la fiche profil et les alertes, les applications, puis leurs actions rapides.
 // Un espace ajouté à SPACES apparaît tout seul dans les applications ; ses actions se règlent dans App (homeActions).
-function ThalieHome({ profile, images, notifs, openNotif, onNotifGo, onOpen, onProfile, stats, actions, widgets }) {
+function ThalieHome({ profile, images, notifs, openNotif, onNotifGo, onOpen, onProfile, stats, actions }) {
   const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const alerts = [].concat(...notifs.groups.map(g => g.items.map(i => ({ ...i, label: g.label }))));
   const shown = alerts.slice(0, 3);
-  const studio = profile.studioName && profile.studioName !== DEFAULT_STUDIO_NAME ? profile.studioName : '';
-  const place = [studio, profile.location].filter(Boolean).join(' · ');
   return (
     <div className="hm">
       <div className="hm-hello">
@@ -1628,7 +1389,7 @@ function ThalieHome({ profile, images, notifs, openNotif, onNotifGo, onOpen, onP
             <div className="wd-ring hm-ring"><Avatar src={images.avatar} name={profile.name} size={80} /></div>
             <span className="wd-lvl">{profile.role || 'Artiste'}</span>
           </div>
-          {place && <div><small>{place}</small></div>}
+          {profile.location && <div><small>{profile.location}</small></div>}
           <div className="wd-mini3">{stats.map(([I, n, label, bg]) => <div key={label}><span className="wd-ic" style={bg ? { background: bg } : undefined}><I className="w-4 h-4" /></span><b>{n}</b><small>{label}</small></div>)}</div>
         </section>
         <section className="wd-coral hm-alerts" aria-label="Mes alertes">
@@ -1661,26 +1422,28 @@ function ThalieHome({ profile, images, notifs, openNotif, onNotifGo, onOpen, onP
           ))}
         </div>
       </section>
-      {widgets}
     </div>
   );
 }
 
-function MoreSheet({ open, onClose, go, backup }) {
+function MoreSheet({ open, onClose, go }) {
   if (!open) return null;
   const tiles = [
     ['contacts', Mail, 'Réseau', 'Contacts, relances et modèles', 'var(--p-lav)'],
     ['opencalls', Landmark, 'Open calls', 'Appels et dossiers', 'var(--p-peach)'],
     ['profile', Sliders, 'Profil', 'Situation, réglages, sauvegarde', 'var(--p-blue)']
   ];
+  return <TilesSheet titre="Mon espace" tiles={tiles} onClose={onClose} onPick={(k) => { onClose(); go(k); }} />;
+}
+function TilesSheet({ titre, tiles, onClose, onPick }) {
   return (
     <>
       <div className="tl-scrim" onClick={onClose} />
-      <div className="tl-sheet" role="dialog" aria-label="Plus">
+      <div className="tl-sheet" role="dialog" aria-label={titre}>
         <div className="tl-handle" />
-        <div className="wd-row"><h3 className="wd-h2">Mon espace</h3><button className="wd-ib wd-sp" onClick={onClose} aria-label="Fermer"><XIcon className="w-4 h-4" /></button></div>
+        <div className="wd-row"><h3 className="wd-h2">{titre}</h3><button className="wd-ib wd-sp" onClick={onClose} aria-label="Fermer"><XIcon className="w-4 h-4" /></button></div>
         <div className="wd-quick">
-          {tiles.map(([k, I, label, sub, bg]) => <button key={k} className="wd-q" style={{ background: bg }} onClick={() => { onClose(); go(k); }}><span className="wd-ic"><I className="w-5 h-5" /></span><span><b>{label}</b><small style={k === 'cloud' && backup.due ? { color: '#b4233c', opacity: 1, fontWeight: 700 } : undefined}>{sub}</small></span></button>)}
+          {tiles.map(([k, I, label, sub, bg, on]) => <button key={k} className={`wd-q ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} style={{ background: bg }} onClick={() => onPick(k)}><span className="wd-ic"><I className="w-5 h-5" /></span><span><b>{label}</b><small>{sub}</small></span></button>)}
         </div>
       </div>
     </>
@@ -1707,7 +1470,7 @@ function ProfileTabs({ tab, go, backupDue, from, onBack }) {
 }
 
 // Réglages : trois rubriques, une par sujet.
-const REGLAGES_TABS = [['thalie', 'Thalie', 'Couleurs, style, utilisation'], ['prix', 'Prix et certificat', 'Calculs du Catalogue'], ['statut', 'Statut Artiste Auteur', 'Apparence et rappels de cet espace']];
+const REGLAGES_TABS = [['thalie', 'Thalie', 'Couleurs, style, utilisation'], ['prix', 'Prix et certificat', 'Calculs du Catalogue'], ['statut', 'Statut Artiste Auteur', 'Mise à jour des infos']];
 // Réseau : les contacts et les textes tout prêts pour leur écrire.
 const RESEAU_TABS = [['contacts', 'Contacts', Mail], ['templates', 'Modèles', PenLine]];
 const isReseauTab = (t) => RESEAU_TABS.some(x => x[0] === t);
@@ -6545,12 +6308,12 @@ const DESIGN_CSS = String.raw`
 .tl-seclab b{width:24px;height:24px;border-radius:50%;background:var(--primary);color:var(--on-primary);display:inline-flex;align-items:center;justify-content:center;font-size:12px}
 
 /* ---- barre du bas et pastille Thalie (mobile) ---- */
-.tl-dock{display:none;position:fixed;left:14px;right:14px;bottom:14px;z-index:40;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:30px;background:rgba(29,27,25,.88);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 20px 34px -16px #000a}
-.tl-dock button{width:58px;height:46px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#cfc8c0;font-size:9px;font-weight:600;position:relative}
+.tl-dock{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:40;gap:4px;align-items:center;padding:7px;border-radius:999px;background:rgba(29,27,25,.88);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 20px 34px -16px #000a}
+.tl-dock button{flex:none;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#cfc8c0;position:relative}
 .tl-dock button.on{background:#fff;color:#1d1b19}
-.tl-dock .plus{width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--on-accent);margin-top:-22px;box-shadow:0 14px 24px -8px var(--accent),0 0 0 6px rgba(29,27,25,.88)}
-.tl-dock .dot{position:absolute;top:4px;right:12px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
-.tl-thpill{display:none;position:fixed;right:16px;bottom:96px;z-index:39;align-items:center;gap:7px;padding:11px 16px 11px 13px;border-radius:999px;font-size:13px;font-weight:700;color:#1d1b19;background:linear-gradient(135deg,#f9b9dc,#c9b4f5 55%,#a8c8f5);border:1px solid rgba(255,255,255,.7);box-shadow:0 14px 26px -12px #8e74e0,inset 0 1px 0 #fffb}
+.tl-dock .plus{background:var(--accent);color:var(--on-accent)}
+.tl-dock .dot{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.tl-thpill{display:none;position:fixed;right:16px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:39;align-items:center;gap:7px;padding:11px 16px 11px 13px;border-radius:999px;font-size:13px;font-weight:700;color:#1d1b19;background:linear-gradient(135deg,#f9b9dc,#c9b4f5 55%,#a8c8f5);border:1px solid rgba(255,255,255,.7);box-shadow:0 14px 26px -12px #8e74e0,inset 0 1px 0 #fffb}
 @media (max-width:820px){
   .tl-nav2,.tl-dep{display:none}
   .tl-acts{margin-left:auto}
@@ -6571,8 +6334,6 @@ const DESIGN_CSS = String.raw`
   .tl-sheet,.tl-pop{left:0;right:0;top:auto;bottom:0;transform:none;width:auto;max-width:none;max-height:86vh;border-radius:34px 34px 0 0;animation:tlUp .3s cubic-bezier(.2,.8,.2,1)}
   .tl-handle{display:block}
 }
-.wd-drawer{width:min(380px,92vw);left:auto;right:16px;top:90px;transform:none;animation:none}
-@media (max-width:820px){.wd-drawer{left:0;right:0;top:auto;width:auto}}
 .wd-quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
 .wd-q{border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:10px;text-align:left;border:1px solid rgba(255,255,255,.7);color:var(--ink-fixed);box-shadow:inset 0 1px 0 #fffb}
 .wd-q b{display:block;font-size:14px}.wd-q small{display:block;font-size:11px;opacity:.7}
@@ -6608,26 +6369,7 @@ const DESIGN_CSS = String.raw`
 .wd-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--soft2);border:1px solid var(--border2);font-size:12px;font-weight:600;color:var(--text)}
 .wd-chipc{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
 .wd-h2{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
-.wd-banner{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:22px;margin-bottom:18px;flex-wrap:wrap;background:var(--p-butter);color:var(--ink-fixed);border:1px solid rgba(255,255,255,.6)}
-.wd-banner b{display:block;font-size:13px}.wd-banner small{display:block;font-size:12px;opacity:.75}
-.wd-banner .wd-btn{background:rgba(255,255,255,.7);color:var(--ink-fixed);border-color:rgba(29,27,25,.12)}.wd-banner .wd-dark{background:var(--ink-fixed);color:#fff}
-.wd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;grid-auto-flow:dense}
-.wd-w{position:relative;min-width:0;display:flex;flex-direction:column}
-.wd-w>*:not(.wd-bar2){flex:1}
-.wd-w.s1{grid-column:span 1}.wd-w.s2{grid-column:span 2}.wd-w.s3{grid-column:span 3}
 .wd-all{grid-column:span 3}
-@media (max-width:820px){.wd-grid{grid-template-columns:minmax(0,1fr)}.wd-w.s1,.wd-w.s2,.wd-w.s3,.wd-all{grid-column:span 1}}
-.is-edit .wd-w{outline:1.5px dashed var(--border3);outline-offset:4px;border-radius:30px;cursor:grab;margin-top:6px}
-.is-edit .wd-w.is-drag{opacity:.35}.is-edit .wd-w.is-over{outline:1.5px solid var(--accent)}
-.is-edit .wd-w>*:not(.wd-bar2){pointer-events:none}
-.wd-bar2{position:absolute;top:-18px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:2px;padding:4px 6px;border-radius:999px;background:var(--primary);color:var(--on-primary);white-space:nowrap;box-shadow:0 12px 22px -8px rgba(0,0,0,.6);pointer-events:auto}
-.wd-bar2 button{min-width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
-.wd-bar2 button:hover:not(:disabled){background:rgba(127,127,127,.3)}.wd-bar2 button:disabled{opacity:.3}
-.wd-bar2 .rm:hover{background:#e5546b;color:#fff}
-.wd-grip{opacity:.7;display:inline-flex;padding:0 2px}.wd-name{font-size:11px;font-weight:700;padding:0 8px 0 4px}
-.wd-sizes{display:inline-flex;gap:2px;margin:0 3px;padding:2px;border-radius:999px;background:rgba(127,127,127,.25)}
-.wd-sizes button{min-width:auto;height:24px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700}
-.wd-sizes button.on{background:var(--on-primary);color:var(--primary)}
 .wd-card{background:var(--surface);-webkit-backdrop-filter:blur(var(--blur)) saturate(1.3);backdrop-filter:blur(var(--blur)) saturate(1.3);border:1px solid var(--edge);border-radius:var(--r3);box-shadow:var(--shadow),0 0 0 1px rgba(29,27,25,.05);padding:16px;display:flex;flex-direction:column;gap:10px;color:var(--text)}
 .wd-card>small,.wd-li small,.wd-act small,.wd-row small{color:var(--t5);font-size:11px;line-height:1.35}
 .wd-h{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:var(--text)}
@@ -6687,14 +6429,9 @@ button.wd-li:hover{border-color:var(--accent)}
 .wd-quote{height:104px;border-radius:16px;background:rgba(255,255,255,.6);border:1px solid rgba(29,27,25,.08);padding:12px;font-size:13px;line-height:1.35;font-style:italic;overflow:hidden}
 .wd-tile h4{font-size:15px;font-weight:600;line-height:1.2}
 .wd-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:rgba(29,27,25,.6)}
-.wd-cols7{display:flex;gap:6px;align-items:flex-end;height:64px}.wd-cols7 i{flex:1;border-radius:8px;background:var(--p-lav);max-height:100%}.wd-cols7 i.h{background:var(--accent)}
-.wd-cal7{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;width:100%}
-.wd-cal7 span{aspect-ratio:1;border-radius:9px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600}
-.wd-cal7 .y{background:var(--p-butter);color:var(--ink-fixed)}.wd-cal7 .t{background:var(--primary);color:var(--on-primary)}.wd-cal7 .o{background:none;color:var(--t4)}
 /* ---- Page « Aujourd'hui » : fond en verre, variantes mobile ---- */
 .tl-app .tl-bg{background-image:radial-gradient(520px 520px at 3% 30%,rgba(255,150,120,.5),transparent 66%),radial-gradient(580px 580px at 100% 0%,rgba(190,165,255,.55),transparent 62%),radial-gradient(540px 540px at 46% 108%,rgba(140,205,245,.5),transparent 66%),radial-gradient(360px 360px at 90% 82%,rgba(253,224,122,.45),transparent 66%)}
 .tl-app[data-mode="dark"] .tl-bg{background-image:radial-gradient(520px 520px at 3% 30%,rgba(255,150,120,.2),transparent 66%),radial-gradient(580px 580px at 100% 0%,rgba(190,165,255,.22),transparent 62%),radial-gradient(540px 540px at 46% 108%,rgba(140,205,245,.18),transparent 66%),radial-gradient(360px 360px at 90% 82%,rgba(253,224,122,.14),transparent 66%)}
-.wd-w .wd-coral{height:100%;display:flex;flex-direction:column;justify-content:center}
 .wd-hello{font-size:21px;font-weight:600}
 .wd-rowc{justify-content:center}
 .wd-segs{display:flex;gap:6px;text-align:left}.wd-segs i{display:block;height:6px;border-radius:9px}.wd-segl{margin-top:4px}.wd-segl small{display:block;min-width:0}
@@ -6826,8 +6563,6 @@ button.hm-alert:hover{background:#fff}
 .hm-acts{display:flex;flex-direction:column;gap:8px}
 .wd-act.hm-act{width:100%;min-height:54px;background:var(--c)}
 .wd-act.hm-act>svg{flex:none}
-.hm-wdhead{display:flex;align-items:center;margin:8px 0 10px}.hm-wdhead .hm-title{margin:0 4px}
-.hm .wd-cal7 span{aspect-ratio:auto;height:28px}
 .tl-calm .hm *{transition:none!important}
 @media (prefers-reduced-motion:reduce){.hm *{transition:none!important}}
 @media (min-width:821px) and (max-width:1080px){.hm-duo{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}}
@@ -7082,7 +6817,6 @@ details.sv-more summary{cursor:pointer;font-size:12px;font-weight:700;color:var(
 @media (max-width:1100px){.at-layout{grid-template-columns:minmax(0,1fr)}.at-layout>*{min-width:0}}
 .ag-split{grid-template-columns:minmax(0,1.4fr) minmax(360px,1fr)!important}
 @media (max-width:1000px){.ag-split{grid-template-columns:1fr!important}}
-.wd-grid{gap:18px}
 
 .tl-app input[type=file]{font-size:12px;color:var(--t6)}
 .tl-app input[type=file]::file-selector-button{margin-right:10px;padding:7px 14px;border-radius:999px;border:1px solid var(--border2);background:var(--soft2);color:var(--text);font-weight:600;font-size:12px;cursor:pointer}
@@ -7169,7 +6903,6 @@ details.sv-more summary{cursor:pointer;font-size:12px;font-weight:700;color:var(
 .tl-app[data-mode="dark"] .bg-white{background-color:var(--surface)}
 .tl-app[data-mode="dark"] .tl-sheet,.tl-app[data-mode="dark"] .tl-pop{background:var(--surface-solid)}
 .tl-app[data-mode="dark"] .wd-thalie .wd-ask{color:#1d1b19}
-.tl-app[data-mode="dark"] .wd-bar2{background:#f1ece6;color:#1c1a18}
 .tl-app[data-mode="dark"] .tl-dock{background:rgba(0,0,0,.6)}
 
 .tl-main2 .ag-post input,.tl-main2 .ag-post textarea,.tl-main2 .at-card input,.tl-main2 .tp-card:not(.is-edit) input{background-color:rgba(255,255,255,.7)!important;border:1px solid rgba(29,27,25,.12)!important;color:#1d1b19!important}
@@ -7287,8 +7020,8 @@ const LDH_GLOSSAIRE = [{"t": "ADAGP", "d": "Organisme de gestion collective des 
 // ======================================================================
 // LIVRE D'HEURES · le calendrier de l'artiste-auteur
 // Un espace à part dans Thalie : on y entre en touchant le logo en haut à gauche.
-// Rien de ce qui suit ne modifie l'apparence de Thalie : le livre a ses propres
-// réglages, ses propres données (clés « thalie.livre.* ») et sa propre barre.
+// L'espace suit toujours l'apparence de Thalie ; il a ses propres données
+// (clés « thalie.livre.* ») et sa propre barre.
 // ======================================================================
 const ArrowLeftRight = makeIcon('ArrowLeftRight', 'Repeat');
 const RefreshCw = makeIcon('RefreshCw', 'RotateCw');
@@ -7301,17 +7034,12 @@ const Paperclip = makeIcon('Paperclip');
 const FolderOpen = makeIcon('FolderOpen', 'Folder');
 const ShieldPapier = makeIcon('ShieldCheck', 'Shield');
 
-// --- Apparence du livre : mêmes réglages que Thalie, rangés à part ---
-const LDH_PRESET_COLORS = { bg: '#F5EEE2', surface: '#FFFFFF', primary: '#2C2927', accent: '#B4233C', highlight: '#FBD85D', text: '#33302E' };
-const LDH_PRESETS = { livre: { label: 'Statut Artiste Auteur', colors: LDH_PRESET_COLORS }, ...PRESETS };
-const LDH_DEFAULT_SETTINGS = { ...DEFAULT_SETTINGS, preset: 'livre', colors: { ...LDH_PRESET_COLORS }, fontHeading: 'cormorant', fontBody: 'dmsans', updateMonths: 6, reminders: 'outil' };
+// --- Réglages du livre : le rythme des mises à jour et les rappels ---
+// Une ancienne apparence propre à cet espace peut rester enregistrée : elle n'est plus lue.
+const LDH_DEFAULT_SETTINGS = { updateMonths: 6, reminders: 'outil' };
 const ldhSettingsOf = (raw) => {
   const r = raw && typeof raw === 'object' ? raw : {};
-  const colors = { ...LDH_PRESET_COLORS };
-  Object.keys(colors).forEach(k => { if (r.colors && isHex(r.colors[k])) colors[k] = r.colors[k]; });
-  if (!r.preset || r.preset === 'livre') Object.assign(colors, LDH_PRESET_COLORS);
-  else if (LDH_PRESETS[r.preset] && r.preset !== 'custom') Object.assign(colors, LDH_PRESETS[r.preset].colors);
-  return { ...LDH_DEFAULT_SETTINGS, ...r, colors, designV: 3 };
+  return { updateMonths: r.updateMonths === 12 ? 12 : 6, reminders: r.reminders || LDH_DEFAULT_SETTINGS.reminders };
 };
 
 // --- Barèmes 2026 : la seule source des chiffres, mise à jour par le pont avec Claude ---
@@ -8011,7 +7739,7 @@ const LIVRE_CSS = String.raw`
 .sa-proof b{font-size:13.5px}
 .sa-danger{background:var(--accent)!important;color:var(--on-accent)!important;border-color:var(--accent)!important}
 @media (max-width:1000px){.sa-plays{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:820px){.sa-pgrid{grid-template-columns:minmax(0,1fr);gap:10px}.sa-pcat.empty{flex-direction:row;align-items:center;padding:10px 12px}.sa-pcat.empty>.wd-row{flex:1}.sa-pcat.empty .sa-pcount{display:none}.sa-pcat.empty .sa-padd{padding:8px 12px;border-style:solid;border-width:1px}.sa-psearch{margin-left:0;flex:1 1 100%}.sa-proof{bottom:160px}}
+@media (max-width:820px){.sa-pgrid{grid-template-columns:minmax(0,1fr);gap:10px}.sa-pcat.empty{flex-direction:row;align-items:center;padding:10px 12px}.sa-pcat.empty>.wd-row{flex:1}.sa-pcat.empty .sa-pcount{display:none}.sa-pcat.empty .sa-padd{padding:8px 12px;border-style:solid;border-width:1px}.sa-psearch{margin-left:0;flex:1 1 100%}.sa-proof{bottom:calc(88px + env(safe-area-inset-bottom,0px))}}
 .sa-dotn{position:absolute;top:-8px;right:-10px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--primary);color:var(--on-primary);font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid var(--surface-solid)}
 .tl-main2 details.sa-donedet,.sa-donedet{border:0!important;background:none!important;padding:0!important;box-shadow:none!important}
 .sa-donesum{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px}
@@ -8074,12 +7802,10 @@ function LdhNav({ tab, go, hasUpdate }) {
   );
 }
 
-function LdhDock({ tab, go }) {
-  const items = [['couverture', 'Accueil', Home], ['calendrier', 'Année', CalendarIcon], ['pages', 'Fiches', Library], ['papiers', 'Papiers', FolderOpen]];
+function LdhDock({ tab, go, onAdd }) {
+  const bouton = ([id, label, Icon]) => ({ id, label, Icon, on: tab === id || (id === 'pages' && (tab.startsWith('page:') || tab === 'glossaire')) || (id === 'couverture' && tab === 'maj'), f: () => go(id) });
   return (
-    <nav className="tl-dock" aria-label="Navigation mobile du Statut Artiste Auteur">
-      {items.map(([id, label, Icon]) => <button key={id} className={tab === id || (id === 'pages' && (tab.startsWith('page:') || tab === 'glossaire')) ? 'on' : ''} onClick={() => go(id)}><Icon className="w-5 h-5" />{label}</button>)}
-    </nav>
+    <TlDock label="Navigation mobile du Statut Artiste Auteur" items={[bouton(LDH_NAVS[0]), bouton(LDH_NAVS[1]), { id: 'plus', label: 'Ajouter un papier', Icon: Plus, plus: true, f: onAdd }, bouton(LDH_NAVS[2]), bouton(LDH_NAVS[3])]} />
   );
 }
 
@@ -8827,85 +8553,19 @@ function LdhMaj({ bar, setBar, barHist, setBarHist, setRelire, notify, go }) {
   );
 }
 
-// --- Réglages du livre : mêmes rubriques et mêmes contrôles que Thalie, rangés à part ---
-function LdhReglages({ bs, setBs, thalieSettings, bgImage, setBgImage, notify, embedded }) {
-  const importRef = React.useRef(null);
-  const c = bs.colors;
-  const set = (patch) => setBs(s => ({ ...ldhSettingsOf(s), ...patch }));
-  const setColors = (patch) => setBs(s => { const cur = ldhSettingsOf(s); return { ...cur, preset: 'custom', colors: { ...cur.colors, ...patch } }; });
-  const applyPreset = (k) => setBs(s => ({ ...ldhSettingsOf(s), preset: k, colors: { ...LDH_PRESETS[k].colors } }));
-  const sel = (value, onChange, entries, label) => <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className={FIELD_CLS}>{entries.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>;
-  const exportBs = () => { const url = URL.createObjectURL(new Blob([JSON.stringify({ kind: 'livre-heures-reglages', settings: bs }, null, 2)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = `livre-d-heures-reglages-${ldhIso(new Date())}.json`; a.click(); URL.revokeObjectURL(url); notify('Réglages exportés.'); };
-  const importBs = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; const r = new FileReader(); r.onload = () => { try { const o = JSON.parse(r.result); if (!o || o.kind !== 'livre-heures-reglages') throw new Error(); setBs(ldhSettingsOf(o.settings)); notify('Réglages importés'); } catch (err) { notify('Ce fichier n’est pas une sauvegarde de ces réglages.'); } }; r.readAsText(f); };
-  const lowContrast = contrastOf(c.text, c.bg) < 4.5 || contrastOf(c.text, c.surface) < 4.5;
+// --- Réglages du Statut Artiste Auteur, dans Profil et réglages ---
+function LdhReglages({ bs, setBs }) {
   return (
-    <div className="space-y-6">
-      <div className="wd-row" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        {!embedded && <div><h1 className="ldh-title" style={{ fontSize: 36, margin: 0 }}>Apparence de cet espace</h1><p className="ldh-note" style={{ margin: '4px 0 0', fontSize: 12.5 }}>Couleurs, polices et fond propres au Statut Artiste Auteur. Le mode nuit, lui, est commun à tous les espaces.</p></div>}
-        {bs.ownLook && <button className="wd-btn wd-sp" onClick={() => { setBs(s => ({ ...ldhSettingsOf(s), ...thalieSettings, updateMonths: ldhSettingsOf(s).updateMonths, reminders: ldhSettingsOf(s).reminders })); notify('Apparence de Communication et réseaux reprise ici.'); }}>Reprendre l’apparence de Communication et réseaux</button>}
+    <Section icon={<Settings className="w-4 h-4" />} title="Utilisation" desc="Le rythme des mises à jour des infos.">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Field label="Mise à jour des infos proposée">
+          <select value={String(bs.updateMonths)} onChange={(e) => { const n = Number(e.target.value); setBs(s => ({ ...(s && typeof s === 'object' ? s : LDH_DEFAULT_SETTINGS), updateMonths: n })); }} aria-label="Mise à jour des infos proposée" className={FIELD_CLS}>
+            <option value="6">Tous les 6 mois (février et août)</option>
+            <option value="12">Une fois par an (février)</option>
+          </select>
+        </Field>
       </div>
-      <div className="wd-card" style={{ padding: '14px 18px' }}>
-        <Toggle checked={!!bs.ownLook} onChange={(v) => set({ ownLook: v })} label="Apparence propre à cet espace" hint="Désactivé : le Statut Artiste Auteur garde exactement le style de Thalie (couleurs, polices, fond)." />
-      </div>
-      {!bs.ownLook ? (
-        <Section icon={<Settings className="w-4 h-4" />} title="Utilisation" desc="Le rythme des mises à jour des infos.">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Field label="Mise à jour des infos proposée">{sel(String(bs.updateMonths), (v) => set({ updateMonths: Number(v) }), [['6', 'Tous les 6 mois (février et août)'], ['12', 'Une fois par an (février)']], 'Mise à jour des infos proposée')}</Field>
-          </div>
-        </Section>
-      ) : (
-      <div className="st-split">
-        <div className="st-col">
-          <Section icon={<Palette className="w-4 h-4" />} title="Couleurs" desc="Choisis une ambiance, puis ajuste chaque couleur à ta guise.">
-            <div className="tl-presets">
-              {Object.keys(LDH_PRESETS).map(k => (
-                <button key={k} type="button" onClick={() => applyPreset(k)} aria-pressed={bs.preset === k} className={`tl-preset ${bs.preset === k ? 'is-on' : ''}`}>
-                  <span className="tl-preset-sw" style={{ background: `linear-gradient(135deg, ${LDH_PRESETS[k].colors.bg} 0 38%, ${LDH_PRESETS[k].colors.primary} 38% 64%, ${LDH_PRESETS[k].colors.accent} 64%)` }} />
-                  <span className="text-xs font-bold text-stone-800">{LDH_PRESETS[k].label}</span>
-                </button>
-              ))}
-              {bs.preset === 'custom' && <span className="tl-preset is-on"><span className="tl-preset-sw" style={{ background: `linear-gradient(135deg, ${c.bg} 0 38%, ${c.primary} 38% 64%, ${c.accent} 64%)` }} /><span className="text-xs font-bold text-stone-800">Personnalisé</span></span>}
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">{Object.keys(COLOR_LABELS).map(id => <ColorField key={id} id={id} value={c[id]} onChange={(v) => setColors({ [id]: v })} />)}</div>
-            {lowContrast && <p className="text-xs text-rose-700 bg-rose-100 px-3 py-2 rounded-xl">Le texte est peu lisible sur ces couleurs : éloigne la couleur du texte de celles du fond ou des cartes.</p>}
-          </Section>
-          <Section icon={<Sliders className="w-4 h-4" />} title="Style" desc="Formes, transparence et typographie.">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
-              <Field label="Arrondis">{sel(bs.radius, (v) => set({ radius: v }), Object.keys(RADII).map(k => [k, RADII[k][0]]), 'Arrondis')}</Field>
-              <Field label="Taille du texte">{sel(String(bs.textScale), (v) => set({ textScale: Number(v) }), [['90', 'Compacte (90 %)'], ['100', 'Normale (100 %)'], ['112', 'Confortable (112 %)'], ['125', 'Grande (125 %)']], 'Taille du texte')}</Field>
-              <Field label="Police des titres">{sel(bs.fontHeading, (v) => set({ fontHeading: v }), Object.keys(FONT_HEADINGS).map(k => [k, FONT_HEADINGS[k][0]]), 'Police des titres')}</Field>
-              <Field label="Police du texte">{sel(bs.fontBody, (v) => set({ fontBody: v }), Object.keys(FONT_BODIES).map(k => [k, FONT_BODIES[k][0]]), 'Police du texte')}</Field>
-              <Slider label="Opacité des cartes" min={40} max={100} value={bs.cardOpacity} unit=" %" onChange={(v) => set({ cardOpacity: v })} />
-              <Slider label="Flou « verre » derrière les cartes" min={0} max={24} value={bs.blur} unit=" px" onChange={(v) => set({ blur: v })} />
-            </div>
-            <div className="space-y-3 pt-1"><Toggle checked={bs.reduceMotion} onChange={(v) => set({ reduceMotion: v })} label="Réduire les animations" hint="Plus de calme à l’écran." /></div>
-          </Section>
-        </div>
-        <div className="st-col">
-          <Section icon={<Settings className="w-4 h-4" />} title="Utilisation" desc="Le rythme des mises à jour des infos.">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label="Mise à jour des infos proposée">{sel(String(bs.updateMonths), (v) => set({ updateMonths: Number(v) }), [['6', 'Tous les 6 mois (février et août)'], ['12', 'Une fois par an (février)']], 'Mise à jour des infos proposée')}</Field>
-            </div>
-          </Section>
-          <Section icon={<ShieldCheck className="w-4 h-4" />} title="Mes réglages" desc="Exporte, importe ou remets à zéro l’apparence de cet espace.">
-            <div className="flex flex-wrap items-center gap-3">
-              <button onClick={exportBs} className="wd-btn wd-dark"><Download className="w-3.5 h-3.5" /> Exporter</button>
-              <input ref={importRef} type="file" accept="application/json,.json" onChange={importBs} className="hidden" aria-label="Importer des réglages de cet espace" />
-              <button onClick={() => importRef.current && importRef.current.click()} className="wd-btn"><Upload className="w-3.5 h-3.5" /> Importer</button>
-              <button onClick={() => { setBs(LDH_DEFAULT_SETTINGS); setBgImage(''); notify('Apparence de cet espace remise à zéro'); }} className="wd-btn">Réinitialiser l’apparence</button>
-            </div>
-          </Section>
-          <Section icon={<ImageIcon className="w-4 h-4" />} title="Images d’ambiance" desc="Un fond pour cet espace. Le fichier est réduit puis gardé dans ce navigateur.">
-            <div className="space-y-3">
-              <Toggle checked={!!bs.fondUni} onChange={(v) => set({ fondUni: v })} label="Fond uni" hint="Retire les taches de couleur du fond : l’espace garde seulement sa couleur de fond." />
-              <ImageField label="Fond de cet espace" value={bgImage} onSet={setBgImage} maxSide={1920} notify={notify} />
-              {bgImage && <Slider label="Voile sur le fond (lisibilité)" min={0} max={95} value={bs.bgVeil} unit=" %" onChange={(v) => set({ bgVeil: v })} />}
-            </div>
-          </Section>
-        </div>
-      </div>
-      )}
-    </div>
+    </Section>
   );
 }
 
@@ -9119,7 +8779,7 @@ function LdhPapierSheet({ init, ev, onClose, onSave }) {
   );
 }
 
-function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setBgImage, notify, onWin, startAdd, onStartAdd }) {
+function LivreHeures({ tab, go, header, bs, notify, onWin, startAdd, onStartAdd }) {
   const [sit] = usePersistentState('thalie.livre.situation', LDH_SIT_DEFAUT);
   const [done, setDone] = usePersistentState('thalie.livre.done', {});
   const [snooze, setSnooze] = usePersistentState('thalie.livre.snooze', {});
@@ -9176,10 +8836,9 @@ function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setB
           {tab.startsWith('page:') && <LdhPage id={tab.slice(5)} ev={ev} done={done} toggle={toggle} onDone={onDone} onLater={onLater} go={goTo} motsCles={motsCles} setMotsCles={setMotsCles} relire={relire} setRelire={setRelire} papiers={papiers} onAddPapier={setAddP} onOpenPapier={openPapier} />}
           {tab === 'papiers' && <LdhPapiers ev={ev} papiers={papiers} onAdd={setAddP} onOpen={openPapier} onDelete={deletePapier} go={goTo} />}
           {tab === 'maj' && <LdhMaj bar={bar} setBar={setBar} barHist={barHist} setBarHist={setBarHist} setRelire={setRelire} notify={notify} go={goTo} />}
-          {tab === 'reglages' && <LdhReglages bs={bs} setBs={setBs} thalieSettings={thalieSettings} bgImage={bgImage} setBgImage={setBgImage} notify={notify} />}
         </main>
       </div>
-      <LdhDock tab={tab} go={goTo} />
+      <LdhDock tab={tab} go={goTo} onAdd={() => setAddP({ year: ldhToday().getFullYear() })} />
       {addP && <LdhPapierSheet init={addP} ev={ev} onClose={() => setAddP(null)} onSave={savePapier} />}
       {proof && !addP && (
         <div key={proof.t} className="sa-proof" role="status">
@@ -9194,8 +8853,7 @@ function LivreHeures({ tab, go, header, bs, setBs, thalieSettings, bgImage, setB
   );
 }
 
-// --- Widget « Livre d'heures » pour l'écran Aujourd'hui de Thalie (optionnel, à ajouter soi-même) ---
-// Il n'utilise que les styles des widgets de Thalie et lit les données du livre sans les modifier.
+// --- Le Statut Artiste Auteur vu depuis les autres espaces : alertes, cloche, Agenda et Profil ---
 const ldhRead = (key, initial) => { try { const raw = window.localStorage.getItem(key); return raw ? JSON.parse(raw) : initial; } catch (e) { return initial; } };
 // Les prochaines échéances du Statut Artiste Auteur, lues sans rien modifier, pour la cloche et l'Agenda de Communication et réseaux.
 function statutEvents(bs) {
@@ -9210,7 +8868,7 @@ function statutEvents(bs) {
   } catch (e) { return []; }
 }
 // Ce qui est vraiment urgent dans le statut : une démarche urgente sans date, ou dont la date arrive dans les 30 jours.
-// La même liste sert à « Mes alertes », à la cloche et à l'étiquette « urgent » du widget : les trois disent la même chose.
+// La même liste sert à « Mes alertes », et à la cloche : les deux disent la même chose.
 const statutUrgents = (ev, done, snooze) => ldhCoverItems(ev, done, snooze).filter(r => r.prio === 'urgent');
 // Les alertes du statut : ces urgences, et toute échéance dans les 14 jours. « Plus tard » les fait taire une semaine,
 // sauf dans les trois derniers jours avant la date.
@@ -9232,7 +8890,7 @@ function statutAlertes(bs) {
     return [...retards, ...urgent.filter(r => !seen.has(r.id)).map(r => ({ id: r.id, key: '', title: r.t })), ...dated];
   } catch (e) { return []; }
 }
-// La situation est-elle remplie ? (sinon l'accueil propose de commencer par là)
+// La situation est-elle remplie ? (sinon le Profil propose de commencer par là)
 function statutFilledCount(bs) {
   try { return Math.min(LDH_QUESTIONS.length, ldhEvaluate(ldhRead('thalie.livre.situation', LDH_SIT_DEFAUT), ldhBaremesOf(ldhRead('thalie.livre.baremes', LDH_BAREMES_DEFAUT)), bs).f.filled); } catch (e) { return 0; }
 }
@@ -9244,58 +8902,6 @@ function statutChips() {
     return o ? (q === 'q7' ? (a[q] === 'tva' ? 'Factures avec TVA' : 'Sans TVA') : q === 'q8' ? o[1] + ' par an' : o[1]) : '';
   }).filter(Boolean);
 }
-function LdhWidget({ size, mobile, openBook, bs }) {
-  const sit = ldhRead('thalie.livre.situation', LDH_SIT_DEFAUT);
-  const done = ldhRead('thalie.livre.done', {});
-  const snooze = ldhRead('thalie.livre.snooze', {});
-  const bar = ldhBaremesOf(ldhRead('thalie.livre.baremes', LDH_BAREMES_DEFAUT));
-  let ev = null;
-  try { ev = ldhEvaluate(sit, bar, bs); } catch (e) { ev = null; }
-  const n = mobile ? 2 : size === 1 ? 2 : 3;
-  const seen = new Set();
-  const days = ev ? ldhCalendarEvents(ev, done).filter(e => !e.done && e.rule.prio !== 'info' && !seen.has(e.rule.id) && seen.add(e.rule.id)) : [];
-  const todo = ev ? ldhCoverItems(ev, done, snooze, new Set(days.slice(0, n).map(e => e.rule.id))) : [];
-  const urgent = ev && ev.f.filled > 0 ? statutUrgents(ev, done, snooze).length : 0;
-  const retards = ev && ev.f.filled > 0 ? ldhRetards(sit, bar, bs, done) : [];
-  const when = (d) => { const k = ldhDaysTo(d); return k === 0 ? 'Aujourd’hui' : k === 1 ? 'Demain' : k <= 45 ? `Dans ${k} jours` : `${d.getDate() === 1 ? '1er' : d.getDate()} ${LDH_MOIS[d.getMonth()]}`; };
-  return (
-    <WCard title="Statut Artiste Auteur" icon={BookOpen} right={retards.length > 0 ? <span className="wd-pill wd-sp wd-rose">{retards.length} en retard</span> : urgent > 0 ? <span className="wd-pill wd-sp wd-rose">{urgent} urgent{urgent > 1 ? 's' : ''}</span> : null}>
-      {!ev || ev.f.filled === 0 ? (
-        <>
-          <small>Réponds à quelques questions : je te montrerai ensuite tes dates et démarches d’artiste-auteur.</small>
-          <button className="wd-btn wd-dark" onClick={() => openBook('situation')}><BookOpen className="w-3.5 h-3.5" />Commencer</button>
-        </>
-      ) : (
-        <>
-          {days.length === 0 && todo.length === 0 && retards.length === 0 && <div className="wd-empty">Rien à prévoir pour l’instant.</div>}
-          {retards.length > 0 && (
-            <button className="wd-li" onClick={() => openBook('couverture')}>
-              <span className="wd-ic" style={{ background: 'var(--p-rose)' }}><Clock className="w-4 h-4" /></span>
-              <span><b>{retards.length > 1 ? `${retards.length} dates en retard` : retards[0].rule.t}</b><small>{retards.length > 1 ? retards[0].rule.t + '…' : ldhRetardTxt(retards[0].date)}</small></span>
-              <ArrowRight className="w-4 h-4 wd-sp" />
-            </button>
-          )}
-          {days.slice(0, n).map(e => (
-            <button key={e.rule.id} className="wd-li" onClick={() => openBook('calendrier')}>
-              <span className="wd-ic" style={{ background: e.rule.prio === 'urgent' ? 'var(--p-rose)' : 'var(--p-butter)' }}><CalendarDays className="w-4 h-4" /></span>
-              <span><b>{e.rule.t}</b><small>{ldhDateFr(e.date)}{e.approx ? ' (à confirmer)' : ''}</small></span>
-              <span className={`wd-pill wd-sp ${ldhDaysTo(e.date) <= 7 ? 'wd-rose' : ''}`}>{when(e.date)}</span>
-            </button>
-          ))}
-          {todo.length > 0 && (
-            <button className="wd-li" onClick={() => openBook('couverture')}>
-              <span className="wd-ic" style={{ background: 'var(--p-mint)' }}><Check className="w-4 h-4" /></span>
-              <span><b>{todo.length} action{todo.length > 1 ? 's' : ''} pour toi</b><small>{todo[0].t}{todo.length > 1 ? '…' : ''}</small></span>
-              <ArrowRight className="w-4 h-4 wd-sp" />
-            </button>
-          )}
-          <button className="wd-btn" style={{ alignSelf: 'flex-start' }} onClick={() => openBook('couverture')}><BookOpen className="w-3.5 h-3.5" />Ouvrir l’espace</button>
-        </>
-      )}
-    </WCard>
-  );
-}
-
 function App() {
   // --- Réglages, profil et images (habillage uniquement) ---
   const [rawSettings, setRawSettings] = usePersistentState('thalie.settings', DEFAULT_SETTINGS);
@@ -9310,7 +8916,6 @@ function App() {
   const [lastBackup, setLastBackup] = usePersistentState('thalie.lastBackup', '');
   const [lastJson, setLastJson] = usePersistentState('thalie.lastJson', '');
   const [since] = usePersistentState('thalie.since', toIso(new Date()));
-  // Livre d'heures : un espace à part, avec ses propres réglages d'apparence.
   // Thalie s'ouvre toujours sur son accueil ; un simple rechargement de la page garde l'espace en cours.
   const [space, setSpaceRaw] = useState(() => { try { const s = window.sessionStorage.getItem('thalie.space'); return s === 'accueil' || SPACES().some(x => x[0] === s) ? s : 'accueil'; } catch (e) { return 'accueil'; } });
   const setSpace = (id) => { try { window.sessionStorage.setItem('thalie.space', id); } catch (e) { /* facultatif */ } setSpaceRaw(id); };
@@ -9323,21 +8928,9 @@ function App() {
   const inCatalogue = space === 'catalogue';
   const inPortfolio = space === 'portfolio';
   const inSiteWeb = space === 'siteweb';
-  const thalieTheme = buildTheme(settings);
-  // Le mode nuit est commun à tous les espaces : s'il est activé, l'espace Statut Artiste Auteur passe aussi en nuit.
-  // Par défaut, l'espace suit l'apparence de Thalie ; une apparence propre reste possible dans Réglages.
-  const bookBase = bookSettings.ownLook ? bookSettings : { ...settings, updateMonths: bookSettings.updateMonths, reminders: bookSettings.reminders };
-  const bookView = thalieTheme.dark && bookSettings.ownLook ? { ...bookBase, preset: 'nuit', colors: { ...PRESETS.nuit.colors } } : bookBase;
-  const bookOwnBg = inBook && bookSettings.ownLook;
-  const activeSettings = inBook ? bookView : settings;
-  const theme = inBook ? buildTheme(bookView) : thalieTheme;
+  // L'apparence et le mode nuit sont communs à tous les espaces.
+  const theme = buildTheme(settings);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [ldhBg, setLdhBgState] = useState('');
-  useEffect(() => { loadFile('img:livre-bg').then(v => { if (v) setLdhBgState(v); }).catch(() => {}); }, []);
-  const setLdhBg = (value) => {
-    setLdhBgState(value || '');
-    (value ? saveFile('img:livre-bg', value) : deleteFile('img:livre-bg')).catch(() => notify('Le navigateur n’a pas pu garder cette image pour la prochaine visite.'));
-  };
   const openBook = (to) => { if (to === 'situation') { goBiz('situation'); return; } setLdhTab(typeof to === 'string' ? to : 'couverture'); setSpace('livre'); window.scrollTo(0, 0); };
   const leaveBook = () => { if (isProfilTab(activeTab)) setActiveTab('dashboard'); setSpace('thalie'); window.scrollTo(0, 0); };
   const pickSpace = (id) => { if (id === 'accueil') { setSpace('accueil'); window.scrollTo(0, 0); return; } if (id === 'sceno' || id === 'catalogue' || id === 'portfolio' || id === 'siteweb') { prepSceno(); setSpace(id); return; } if (id === 'livre') { if (!inBook) openBook(); return; } leaveBook(); };
@@ -9393,13 +8986,9 @@ function App() {
   useEffect(() => {
     document.documentElement.style.background = theme.vars['--bg'];
     document.body.style.background = theme.vars['--bg'];
-    document.documentElement.style.fontSize = activeSettings.textScale + '%';
+    document.documentElement.style.fontSize = settings.textScale + '%';
     return () => { document.documentElement.style.fontSize = ''; };
-  }, [theme.vars['--bg'], activeSettings.textScale]);
-  useEffect(() => {
-    document.title = profile.studioName && profile.studioName !== DEFAULT_STUDIO_NAME ? profile.studioName : 'THALIE Studio';
-  }, [profile.studioName]);
-
+  }, [theme.vars['--bg'], settings.textScale]);
   const [evts, setEvts] = usePersistentState('thalie.evenements', []);
   const [evtCible, setEvtCible] = useState(null);
   // Un événement ajouté sur un autre appareil rejoint la liste sans recharger la page.
@@ -9631,8 +9220,6 @@ function App() {
   };
 
   const backup = backupInfo(lastBackup, since, settings.backupReminderDays);
-  // --- Nouveau design : widgets, feuilles, navigation ---
-  const [homeLayout, setHomeLayout] = usePersistentState('thalie.widgets.home', homeWidgetsInit());
   // Photos prises dans l'atelier de scénographie : rangées dans l'atelier de Thalie.
   const mediaRef = React.useRef(mediaList);
   mediaRef.current = mediaList;
@@ -9746,10 +9333,6 @@ function App() {
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', h); };
   }, []);
   const notifs = buildNotifications({ postsList, contactsList, openCallsList, backup, statut: statutUrg, visites, evts });
-  const resetWidgets = () => {
-    setHomeLayout(HOME_WIDGETS.map(x => x.slice()));
-    notify('Widgets de l’accueil remis à zéro');
-  };
   const askThalie = (kind) => {
     if (kind === 'summarize') { go('opencalls'); return; }
     setIntent(kind);
@@ -9784,7 +9367,7 @@ function App() {
   ];
   const header = ({ nav, extra }) => (
     <SpaceHeader space={inProfil ? 'profil' : space} onMenu={() => setMenuOpen(true)} nav={nav} extra={extra}
-      isDark={thalieTheme.dark} onToggleDark={toggleDark}
+      isDark={theme.dark} onToggleDark={toggleDark}
       onNotif={() => setSheet(sheet === 'notif' ? null : 'notif')} hasNotif={notifs.total > 0}
       onSettings={() => goBiz('profile')} settingsOn={inProfil} backupDue={backup.due} images={images} profile={profile} />
   );
@@ -9793,7 +9376,8 @@ function App() {
   const homeActions = !inHome ? {} : {
     thalie: [
       [Camera, 'Déposer une photo', () => setSheet('deposit')],
-      [PenLine, 'Préparer un post', () => goBiz('studio')]
+      [PenLine, 'Préparer un post', () => goBiz('studio')],
+      [CalendarPlus, 'Ajouter un événement', () => setEvtCible({})]
     ],
     livre: [
       [Paperclip, 'Ajouter un papier', () => { setStartPapier(true); openBook('papiers'); }]
@@ -9809,22 +9393,22 @@ function App() {
   const lateAgenda = notifs.groups.some(g => g.key === 'late' && g.items.some(i => i.tab === 'agenda' || i.tab.startsWith('evt:')));
   const ctx = {
     profile, setProfile, resetProfile,
-    settings, setSettings, setColors, applyPreset, resetSettings, resetWidgets,
+    settings, setSettings, setColors, applyPreset, resetSettings,
     images, setImage,
     stats: { media: mediaList.length, posts: postsList.length, contacts: contactsList.length }
   };
 
   return (
     <UiContext.Provider value={ctx}>
-    <div className={`tl-app ${activeSettings.reduceMotion ? 'tl-calm' : ''} ${inHome ? 'tl-homepage' : !inBook && tab === 'dashboard' ? 'tl-dash' : ''}`} data-mode={theme.dark ? 'dark' : 'light'} style={theme.vars}>
+    <div className={`tl-app ${settings.reduceMotion ? 'tl-calm' : ''} ${inHome ? 'tl-homepage' : !inBook && tab === 'dashboard' ? 'tl-dash' : ''}`} data-mode={theme.dark ? 'dark' : 'light'} style={theme.vars}>
       <style>{CUSTOM_CSS}</style>
       <style>{THEME_CSS}</style>
       <style>{DESIGN_CSS}</style>
       <style>{PAGES_CSS}</style>
       {inBook && <style>{LIVRE_CSS}</style>}
-      {!(bookOwnBg && bookSettings.fondUni) && <div className="tl-bg" aria-hidden="true" />}
-      {(bookOwnBg ? ldhBg : images.bg) && <div className="tl-bg-img" aria-hidden="true" style={{ backgroundImage: `url(${bookOwnBg ? ldhBg : images.bg})` }} />}
-      {(bookOwnBg ? ldhBg : images.bg) && <div className="tl-veil" aria-hidden="true" />}
+      <div className="tl-bg" aria-hidden="true" />
+      {images.bg && <div className="tl-bg-img" aria-hidden="true" style={{ backgroundImage: `url(${images.bg})` }} />}
+      {images.bg && <div className="tl-veil" aria-hidden="true" />}
 
       <div className="tl-layer">
       {sweetToast && (
@@ -9846,35 +9430,33 @@ function App() {
         {header({ nav: null })}
         <div className="tl-wrap">
           <main className="tl-main2">
-            <ThalieHome profile={profile} images={images} onProfile={() => goBiz('profile')} notifs={notifs} openNotif={() => setSheet('notif')} onNotifGo={goBiz} onOpen={pickSpace} stats={homeStats} actions={homeActions} widgets={
-              <HomeWidgets layout={homeLayout} setLayout={setHomeLayout} resetLayout={resetWidgets} mobile={mobile} settings={settings}
-                mediaList={mediaList} postsList={postsList} contactsList={contactsList} openCallsList={openCallsList} statut={statut} evts={evts}
-                onNavigate={goBiz} openDeposit={() => setSheet('deposit')} openBook={openBook} bookSettings={bookSettings} />
-            } />
+            <ThalieHome profile={profile} images={images} onProfile={() => goBiz('profile')} notifs={notifs} openNotif={() => setSheet('notif')} onNotifGo={goBiz} onOpen={pickSpace} stats={homeStats} actions={homeActions} />
           </main>
         </div>
       </>) : inSceno ? (<>
         {header({ nav: null })}
         <div className="sp-scene">
-          <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="scenographie.html?dans=thalie" title="Scénographie 3D" allow="fullscreen" onLoad={onFrameLoad} />
+          <iframe key={theme.dark ? 'nuit' : 'jour'} className="sp-frame" src="scenographie.html?dans=thalie" title="Scénographie 3D" allow="fullscreen" onLoad={onFrameLoad} />
         </div>
       </>) : inCatalogue ? (<>
         {header({ nav: null })}
         <div className="sp-scene">
-          <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="catalogue.html?dans=thalie" title="Catalogue" onLoad={onFrameLoad} />
+          <iframe key={theme.dark ? 'nuit' : 'jour'} className="sp-frame" src="catalogue.html?dans=thalie" title="Catalogue" onLoad={onFrameLoad} />
         </div>
+        <FrameDock space={space} />
       </>) : inPortfolio ? (<>
         {header({ nav: null })}
         <div className="sp-scene">
-          <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="portfolio.html?dans=thalie" title="Portfolio" onLoad={onFrameLoad} />
+          <iframe key={theme.dark ? 'nuit' : 'jour'} className="sp-frame" src="portfolio.html?dans=thalie" title="Portfolio" onLoad={onFrameLoad} />
         </div>
       </>) : inSiteWeb ? (<>
         {header({ nav: null })}
         <div className="sp-scene">
-          <iframe key={thalieTheme.dark ? 'nuit' : 'jour'} className="sp-frame" src="siteweb.html?dans=thalie" title="Site web" onLoad={onFrameLoad} />
+          <iframe key={theme.dark ? 'nuit' : 'jour'} className="sp-frame" src="siteweb.html?dans=thalie" title="Site web" onLoad={onFrameLoad} />
         </div>
+        <FrameDock space={space} />
       </>) : inBook ? (
-        <LivreHeures tab={ldhTab} go={ldhGo} header={header} bs={bookSettings} setBs={setBookSettings} thalieSettings={settings} bgImage={ldhBg} setBgImage={setLdhBg} notify={notify} onWin={addWin} startAdd={startPapier} onStartAdd={() => setStartPapier(false)} />
+        <LivreHeures tab={ldhTab} go={ldhGo} header={header} bs={bookSettings} notify={notify} onWin={addWin} startAdd={startPapier} onStartAdd={() => setStartPapier(false)} />
       ) : (<>
       {header({ nav: inProfil ? null : (
         <nav className="tl-nav2" aria-label="Navigation de Communication et réseaux">
@@ -9969,8 +9551,8 @@ function App() {
             <div className="space-y-6">
               <ReglagesTabs sub={regSub} setSub={(s) => { setPrixObjet(''); setRegSub(s); }} />
               {regSub === 'thalie' && <SettingsView notify={notify} />}
-              {regSub === 'prix' && <PrixReglages objet={prixObjet} dark={thalieTheme.dark} />}
-              {regSub === 'statut' && <LdhReglages embedded bs={bookSettings} setBs={setBookSettings} thalieSettings={settings} bgImage={ldhBg} setBgImage={setLdhBg} notify={notify} />}
+              {regSub === 'prix' && <PrixReglages objet={prixObjet} dark={theme.dark} />}
+              {regSub === 'statut' && <LdhReglages bs={bookSettings} setBs={setBookSettings} />}
             </div>
           )}
         </main>
@@ -9978,17 +9560,17 @@ function App() {
 
       {!inProfil && <>
       <button className="tl-thpill" onClick={() => setSheet('thalie')}><Sparkles className="w-4 h-4" />Assistante</button>
-      <nav className="tl-dock" aria-label="Navigation mobile">
-        <button className={tab === 'dashboard' ? 'on' : ''} onClick={() => go('dashboard')}><Home className="w-5 h-5" />Aujourd’hui</button>
-        <button className={tab === 'studio' ? 'on' : ''} onClick={() => go('studio')}><ImageIcon className="w-5 h-5" />Atelier</button>
-        <button className="plus" onClick={() => setSheet('deposit')} aria-label="Déposer dans l’atelier"><Plus className="w-6 h-6" /></button>
-        <button className={tab === 'agenda' ? 'on' : ''} onClick={() => go('agenda')}><CalendarDays className="w-5 h-5" />Agenda{lateAgenda && <i className="dot" />}</button>
-        <button className={['contacts', 'templates', 'opencalls'].includes(tab) ? 'on' : ''} onClick={() => setSheet('more')}><LayoutGrid className="w-5 h-5" />Plus</button>
-      </nav>
+      <TlDock label="Navigation mobile de Communication et réseaux" items={[
+        { id: 'dashboard', label: 'Aujourd’hui', Icon: Home, on: tab === 'dashboard', f: () => go('dashboard') },
+        { id: 'studio', label: 'Atelier', Icon: ImageIcon, on: tab === 'studio', f: () => go('studio') },
+        { id: 'plus', label: 'Déposer dans l’atelier', Icon: Plus, plus: true, f: () => setSheet('deposit') },
+        { id: 'agenda', label: 'Agenda', Icon: CalendarDays, on: tab === 'agenda', dot: lateAgenda && 'en retard', f: () => go('agenda') },
+        { id: 'reste', label: 'Plus', Icon: LayoutGrid, on: ['contacts', 'templates', 'opencalls'].includes(tab), f: () => setSheet('more') }
+      ]} />
       </>}
 
       <ThalieSheet open={sheet === 'thalie'} onClose={() => setSheet(null)} onPick={askThalie} />
-      <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} go={go} backup={backup} />
+      <MoreSheet open={sheet === 'more'} onClose={() => setSheet(null)} go={go} />
       </>)}
       <DepositSheet open={(inHome || space === 'thalie') && sheet === 'deposit'} onClose={() => setSheet(null)} onAdd={handleQuickAddMedia} notify={notify} />
       <EvtSheet cible={evtCible} evts={evts} setEvts={setEvts} onClose={() => setEvtCible(null)} notify={notify} />
